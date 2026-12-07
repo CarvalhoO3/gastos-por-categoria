@@ -2,6 +2,8 @@
 
 Ferramenta de uso pessoal: você exporta o extrato do banco em CSV, roda um comando e recebe os gastos separados por categoria, os gastos fixos de todo mês, o que sobrou em cada mês e um painel para abrir no navegador.
 
+**[Ver o painel de exemplo](https://carvalhoo3.github.io/gastos-por-categoria/painel.html)**
+
 ![Gasto médio por mês em cada categoria](graficos/gastos_por_categoria.png)
 
 > **Os dados deste repositório são fictícios.** O extrato em `exemplo/` foi gerado pelo `gerar_exemplo.py`, com estabelecimentos inventados e valores sorteados. Nenhum lançamento é de uma pessoa real.
