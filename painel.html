@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gastos por categoria | Exemplo fictício</title>
+<style>
+  :root {
+    --fundo: #f4f5f7; --cartao: #ffffff; --tinta: #191919; --tinta-2: #5f5f5f;
+    --linha: #e7e7e7; --eixo: #c2c2c2; --entrou: #257de0; --gastou: #f47230;
+    --sem: #a3a3a3; --falta: #c62f30; --sobra: #1b64be; --selecao: #fff4ec;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--fundo); color: var(--tinta);
+         font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; line-height: 1.4; }
+  .pagina { max-width: 1120px; margin: 0 auto; padding: 28px 20px 40px; }
+  header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between;
+           gap: 16px; margin-bottom: 22px; }
+  .marca { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--tinta-2); }
+  h1 { margin: 4px 0 2px; font-size: 28px; letter-spacing: -.01em; }
+  .sub { margin: 0; color: var(--tinta-2); }
+  .selo { display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 999px;
+          background: #fff0d6; color: #6b4300; font-size: 12px; font-weight: 600; vertical-align: middle; }
+  .navmes { display: flex; align-items: center; gap: 6px; }
+  .navmes button, .navmes select { font: inherit; font-size: 15px; height: 40px; border: 1px solid var(--eixo);
+          background: var(--cartao); color: var(--tinta); border-radius: 8px; cursor: pointer; }
+  .navmes button { width: 40px; font-size: 18px; }
+  .navmes select { padding: 0 10px; min-width: 120px; }
+  .navmes button:disabled { opacity: .35; cursor: default; }
+  button:focus-visible, select:focus-visible, .coluna:focus-visible { outline: 3px solid #84b9f3; outline-offset: 2px; }
+  .cartao { background: var(--cartao); border: 1px solid rgba(11,11,11,.08); border-radius: 12px;
+            padding: 18px 20px; margin-bottom: 18px; }
+  h2 { font-size: 16px; margin: 0 0 4px; }
+  .nota { font-size: 13px; color: var(--tinta-2); margin: 0 0 14px; }
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 18px; }
+  .kpi { background: var(--cartao); border: 1px solid rgba(11,11,11,.08); border-radius: 12px; padding: 14px 16px; }
+  .kpi .nome { font-size: 13px; color: var(--tinta-2); display: flex; align-items: center; gap: 6px; }
+  .kpi .valor { font-size: 26px; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .kpi .extra { font-size: 13px; color: var(--tinta-2); margin-top: 2px; }
+  .ponto { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+  .neg { color: var(--falta); }
+  .aviso { background: #fff7e6; border: 1px solid #f3d9a4; border-radius: 10px; padding: 10px 14px;
+           font-size: 14px; margin-bottom: 18px; display: none; }
+  .duas { display: grid; grid-template-columns: 1.25fr 1fr; gap: 18px; }
+  .duas > .cartao { margin-bottom: 0; }
+  .bloco-duas { margin-bottom: 18px; }
+
+  /* barras de categoria */
+  .cat { display: grid; grid-template-columns: 150px 1fr 96px; align-items: center; gap: 10px; padding: 5px 0; }
+  .cat .nome { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cat .valor { text-align: right; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .trilho { position: relative; height: 18px; }
+  .barra { position: absolute; left: 0; top: 2px; height: 14px; border-radius: 0 4px 4px 0; background: var(--gastou); }
+  .barra.sem { background: var(--sem); }
+  .media { position: absolute; top: -1px; width: 2px; height: 20px; background: var(--tinta); border-radius: 1px; }
+  .cat .dif { grid-column: 2 / 4; font-size: 12px; color: var(--tinta-2); margin-top: -4px; }
+  .legenda { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12.5px; color: var(--tinta-2); margin-bottom: 10px; }
+  .legenda span { display: inline-flex; align-items: center; gap: 6px; }
+  .traco { width: 2px; height: 14px; background: var(--tinta); display: inline-block; }
+
+  /* listas */
+  .lista { list-style: none; margin: 0; padding: 0; }
+  .lista li { display: grid; grid-template-columns: 52px 1fr auto; gap: 10px; padding: 8px 0;
+              border-top: 1px solid var(--linha); font-size: 14px; align-items: baseline; }
+  .lista li:first-child { border-top: 0; }
+  .lista .dia { color: var(--tinta-2); font-variant-numeric: tabular-nums; }
+  .lista .desc { overflow-wrap: anywhere; }
+  .lista .desc small { display: block; color: var(--tinta-2); font-size: 12px; }
+  .lista .v { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .vazio { color: var(--tinta-2); font-size: 14px; margin: 6px 0; }
+
+  /* gráfico do ano */
+  .ano { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; align-items: end;
+         height: 210px; border-bottom: 1px solid var(--eixo); }
+  .coluna { height: 100%; display: flex; align-items: flex-end; justify-content: center; gap: 2px;
+            border-radius: 6px 6px 0 0; cursor: pointer; padding: 0 2px; }
+  .coluna:hover { background: #f3f3f3; }
+  .coluna.ativa { background: var(--selecao); }
+  .coluna i { display: block; width: 42%; max-width: 22px; border-radius: 4px 4px 0 0; }
+  .coluna .e { background: var(--entrou); }
+  .coluna .g { background: var(--gastou); }
+  .rotulos { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; margin-top: 6px; }
+  .rotulos div { text-align: center; font-size: 12px; color: var(--tinta-2); }
+  .rotulos .s { font-size: 11.5px; font-weight: 600; color: var(--tinta); font-variant-numeric: tabular-nums; }
+  .rotulos .s.neg { color: var(--falta); }
+
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { text-align: left; font-size: 12px; color: var(--tinta-2); font-weight: 600; padding: 6px 8px;
+       border-bottom: 1px solid var(--eixo); }
+  td { padding: 8px; border-bottom: 1px solid var(--linha); }
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .tag { font-size: 12px; padding: 1px 8px; border-radius: 999px; white-space: nowrap; }
+  .tag.ok { background: #e3f1ff; color: #0f4a96; }
+  .tag.parou { background: #efefef; color: #555; }
+  .tabela-rolagem { overflow-x: auto; }
+  ol.conclusoes { margin: 0; padding-left: 20px; }
+  ol.conclusoes li { margin: 6px 0; }
+  footer { font-size: 12.5px; color: var(--tinta-2); margin-top: 10px; }
+
+  @media (max-width: 860px) {
+    .kpis { grid-template-columns: repeat(2, 1fr); }
+    .duas { grid-template-columns: 1fr; }
+    .duas > .cartao { margin-bottom: 18px; }
+    .bloco-duas { margin-bottom: 0; }
+  }
+  @media (max-width: 520px) {
+    .pagina { padding: 18px 12px 32px; }
+    h1 { font-size: 23px; }
+    .kpi .valor { font-size: 21px; }
+    .cat { grid-template-columns: 1fr 88px; }
+    .cat .trilho { grid-column: 1 / 3; grid-row: 2; }
+    .cat .dif { grid-column: 1 / 3; }
+    .ano { height: 160px; gap: 2px; }
+    .rotulos { gap: 2px; }
+    .rotulos .s, .rotulos .a, .so-largo { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="pagina">
+  <header>
+    <div>
+      <div class="marca">Gastos por categoria</div>
+      <h1 id="titulo">Resumo do mês</h1>
+      <p class="sub">Extrato de dez/25 a nov/26 <span class="selo" id="selo">Exemplo fictício</span></p>
+    </div>
+    <div class="navmes" aria-label="Escolher mês">
+      <button id="ant" type="button" aria-label="Mês anterior">&#8249;</button>
+      <select id="mes" aria-label="Mês"></select>
+      <button id="prox" type="button" aria-label="Próximo mês">&#8250;</button>
+    </div>
+  </header>
+
+  <div class="aviso" id="aviso">O extrato cobre só uma parte deste mês. Os totais estão incompletos.</div>
+
+  <section class="kpis">
+    <div class="kpi"><div class="nome"><span class="ponto" style="background:var(--entrou)"></span>Entrou</div>
+      <div class="valor" id="k-entrou"></div><div class="extra" id="k-entrou-x"></div></div>
+    <div class="kpi"><div class="nome"><span class="ponto" style="background:var(--gastou)"></span>Gastou</div>
+      <div class="valor" id="k-gastou"></div><div class="extra" id="k-gastou-x"></div></div>
+    <div class="kpi"><div class="nome">Sobrou</div>
+      <div class="valor" id="k-sobrou"></div><div class="extra" id="k-sobrou-x"></div></div>
+    <div class="kpi"><div class="nome">Guardado / fora das contas</div>
+      <div class="valor" id="k-fora"></div><div class="extra">categoria "Ignorar"</div></div>
+  </section>
+
+  <div class="duas bloco-duas">
+    <section class="cartao">
+      <h2>Gastos por categoria no mês</h2>
+      <div class="legenda">
+        <span><span class="ponto" style="background:var(--gastou)"></span>este mês</span>
+        <span><span class="traco"></span>média mensal do período</span>
+      </div>
+      <div id="categorias"></div>
+    </section>
+    <section class="cartao">
+      <h2>Maiores gastos do mês</h2>
+      <p class="nota">Os 8 maiores, fora os gastos fixos (que estão na tabela mais abaixo).</p>
+      <ul class="lista" id="maiores"></ul>
+      <h2 style="margin-top:18px">Sem categoria no mês</h2>
+      <p class="nota">Para classificar, crie uma regra em <code>categorias.csv</code> e rode de novo.</p>
+      <ul class="lista" id="semcat"></ul>
+    </section>
+  </div>
+
+  <section class="cartao">
+    <h2>Mês a mês</h2>
+    <div class="legenda">
+      <span><span class="ponto" style="background:var(--entrou)"></span>entrou</span>
+      <span><span class="ponto" style="background:var(--gastou)"></span>gastou</span>
+      <span><span class="so-largo">número embaixo = quanto sobrou. </span>Clique num mês para abrir.</span>
+    </div>
+    <div class="ano" id="ano"></div>
+    <div class="rotulos" id="ano-rotulos"></div>
+  </section>
+
+  <section class="cartao">
+    <h2>Gastos que se repetem todo mês</h2>
+    <p class="nota">Mesma descrição e mesmo valor, uma vez por mês, por 3 meses seguidos ou mais. Assinaturas e contas fixas aparecem aqui.</p>
+    <div class="tabela-rolagem"><table>
+      <thead><tr><th>Descrição</th><th>Categoria</th><th class="n">Por mês</th><th class="n">Em 12 meses</th><th>Situação</th></tr></thead>
+      <tbody id="recorrentes"></tbody>
+    </table></div>
+  </section>
+
+  <section class="cartao">
+    <h2>O período inteiro</h2>
+    <ol class="conclusoes" id="conclusoes"></ol>
+  </section>
+
+  <footer id="rodape">Gerado por analise.py com SQL (SQLite) e Python (pandas).</footer>
+</div>
+
+<script id="dados" type="application/json">{"exemplo": true, "periodo": "dez/25 a nov/26", "medias": {"Moradia": 1670.0, "Mercado": 1244.64, "Transporte": 787.2, "Compras": 533.19, "Restaurantes e delivery": 422.01, "Contas da casa": 406.17, "Sem categoria": 403.68, "Saúde": 287.18, "Padaria e lanches": 204.72, "Lazer": 194.32, "Viagem": 185.0, "Assinaturas": 89.67, "Educação": 66.6}, "meses": [{"mes": "2025-12", "rotulo": "dez/25", "parcial": false, "entradas": 9130.0, "gastos": 7953.67, "sobrou": 1176.33, "fora": 300.0, "categorias": [["Mercado", 1951.99], ["Moradia", 1670.0], ["Compras", 1388.82], ["Transporte", 730.32], ["Restaurantes e delivery", 524.72], ["Contas da casa", 452.1], ["Lazer", 308.26], ["Saúde", 295.38], ["Sem categoria", 275.13], ["Padaria e lanches", 147.48], ["Educação", 109.87], ["Assinaturas", 99.6]], "maiores": [["2025-12-19", "MARKETPLACE *COMPRA", "Compras", 612.0], ["2025-12-15", "LOJA DE ROUPAS ESTILO", "Compras", 389.9], ["2025-12-28", "SUPERMERCADO BOM PRECO", "Mercado", 364.94], ["2025-12-18", "SUPERMERCADO BOM PRECO", "Mercado", 329.57], ["2025-12-14", "SUPERMERCADO BOM PRECO", "Mercado", 310.68], ["2025-12-25", "SUPERMERCADO BOM PRECO", "Mercado", 305.8], ["2025-12-23", "MARKETPLACE *COMPRA", "Compras", 281.66], ["2025-12-20", "SUPERMERCADO BOM PRECO", "Mercado", 258.87]], "sem_categoria": [["2025-12-23", "PIX ENVIADO", -82.26], ["2025-12-26", "PIX ENVIADO", -104.09], ["2025-12-27", "PAG*COMERCIO 5407", -16.53], ["2025-12-29", "PIX ENVIADO", -72.25]]}, {"mes": "2026-01", "rotulo": "jan/26", "parcial": false, "entradas": 6833.88, "gastos": 7060.78, "sobrou": -226.9, "fora": 300.0, "categorias": [["Transporte", 1981.06], ["Moradia", 1670.0], ["Mercado", 1235.68], ["Contas da casa", 478.04], ["Saúde", 377.78], ["Lazer", 323.84], ["Padaria e lanches", 277.67], ["Restaurantes e delivery", 270.19], ["Compras", 172.7], ["Sem categoria", 116.44], ["Assinaturas", 99.6], ["Educação", 57.78]], "maiores": [["2026-01-20", "IPVA LICENCIAMENTO", "Transporte", 1185.4], ["2026-01-16", "SUPERMERCADO BOM PRECO", "Mercado", 318.55], ["2026-01-17", "SUPERMERCADO BOM PRECO", "Mercado", 305.35], ["2026-01-18", "SUPERMERCADO BOM PRECO", "Mercado", 272.45], ["2026-01-15", "ENERGIA ELETRICA DEB AUT", "Contas da casa", 229.2], ["2026-01-22", "POSTO CENTRAL", "Transporte", 218.5], ["2026-01-23", "SUPERMERCADO BOM PRECO", "Mercado", 215.38], ["2026-01-11", "POSTO CENTRAL", "Transporte", 206.4]], "sem_categoria": [["2026-01-30", "PIX ENVIADO", -35.78], ["2026-01-31", "PIX ENVIADO", -80.66]]}, {"mes": "2026-02", "rotulo": "fev/26", "parcial": false, "entradas": 6577.93, "gastos": 6092.52, "sobrou": 485.41, "fora": 300.0, "categorias": [["Moradia", 1670.0], ["Mercado", 887.23], ["Sem categoria", 678.32], ["Transporte", 669.12], ["Restaurantes e delivery", 557.87], ["Contas da casa", 459.79], ["Lazer", 286.74], ["Saúde", 280.31], ["Compras", 236.22], ["Padaria e lanches", 212.76], ["Assinaturas", 99.6], ["Educação", 54.56]], "maiores": [["2026-02-09", "MATERIAL ESCOLAR PAPELARIA", "Sem categoria", 410.0], ["2026-02-18", "SUPERMERCADO BOM PRECO", "Mercado", 357.91], ["2026-02-07", "SUPERMERCADO BOM PRECO", "Mercado", 267.11], ["2026-02-15", "ENERGIA ELETRICA DEB AUT", "Contas da casa", 217.9], ["2026-02-15", "POSTO CENTRAL", "Transporte", 203.94], ["2026-02-14", "SAQUE 24H", "Sem categoria", 194.81], ["2026-02-14", "POSTO CENTRAL", "Transporte", 190.86], ["2026-02-18", "SUPERMERCADO BOM PRECO", "Mercado", 187.73]], "sem_categoria": [["2026-02-01", "PIX ENVIADO", -73.51], ["2026-02-09", "MATERIAL ESCOLAR PAPELARIA", -410.0], ["2026-02-14", "SAQUE 24H", -194.81]]}, {"mes": "2026-03", "rotulo": "mar/26", "parcial": false, "entradas": 6400.0, "gastos": 5729.31, "sobrou": 670.69, "fora": 300.0, "categorias": [["Moradia", 1670.0], ["Mercado", 1143.71], ["Transporte", 722.57], ["Compras", 568.45], ["Contas da casa", 429.51], ["Restaurantes e delivery", 320.11], ["Sem categoria", 299.09], ["Saúde", 234.6], ["Padaria e lanches", 198.83], ["Assinaturas", 99.6], ["Lazer", 42.84]], "maiores": [["2026-03-30", "SUPERMERCADO BOM PRECO", "Mercado", 334.38], ["2026-03-11", "SUPERMERCADO BOM PRECO", "Mercado", 309.52], ["2026-03-20", "SUPERMERCADO BOM PRECO", "Mercado", 260.23], ["2026-03-24", "POSTO CENTRAL", "Transporte", 249.63], ["2026-03-09", "MARKETPLACE *COMPRA", "Compras", 244.52], ["2026-03-22", "SUPERMERCADO BOM PRECO", "Mercado", 239.58], ["2026-03-06", "POSTO CENTRAL", "Transporte", 200.47], ["2026-03-15", "ENERGIA ELETRICA DEB AUT", "Contas da casa", 197.94]], "sem_categoria": [["2026-03-01", "PIX ENVIADO", -55.99], ["2026-03-05", "PAG*COMERCIO 2465", -153.53], ["2026-03-14", "SAQUE 24H", -89.57]]}, {"mes": "2026-04", "rotulo": "abr/26", "parcial": false, "entradas": 6400.0, "gastos": 5961.04, "sobrou": 438.96, "fora": 300.0, "categorias": [["Moradia", 1670.0], ["Mercado", 1313.68], ["Transporte", 465.13], ["Saúde", 445.77], ["Compras", 407.17], ["Restaurantes e delivery", 399.88], ["Contas da casa", 399.07], ["Sem categoria", 278.37], ["Padaria e lanches", 271.25], ["Lazer", 226.02], ["Assinaturas", 84.7]], "maiores": [["2026-04-21", "SUPERMERCADO BOM PRECO", "Mercado", 373.0], ["2026-04-22", "SUPERMERCADO BOM PRECO", "Mercado", 329.01], ["2026-04-05", "MARKETPLACE *COMPRA", "Compras", 292.92], ["2026-04-17", "CONSULTA CLINICA VIDA", "Saúde", 280.0], ["2026-04-28", "POSTO CENTRAL", "Transporte", 230.33], ["2026-04-21", "SUPERMERCADO BOM PRECO", "Mercado", 226.54], ["2026-04-24", "SUPERMERCADO BOM PRECO", "Mercado", 161.6], ["2026-04-19", "POSTO CENTRAL", "Transporte", 159.87]], "sem_categoria": [["2026-04-14", "PIX ENVIADO", -66.24], ["2026-04-17", "PAG*COMERCIO 1483", -44.64], ["2026-04-18", "PAG*COMERCIO 3371", -42.05], ["2026-04-20", "PIX ENVIADO", -104.21], ["2026-04-21", "PIX ENVIADO", -21.23]]}, {"mes": "2026-05", "rotulo": "mai/26", "parcial": false, "entradas": 6400.0, "gastos": 5805.46, "sobrou": 594.54, "fora": 300.0, "categorias": [["Moradia", 1670.0], ["Mercado", 837.56], ["Transporte", 620.74], ["Sem categoria", 579.58], ["Restaurantes e delivery", 576.7], ["Compras", 492.62], ["Contas da casa", 390.77], ["Padaria e lanches", 215.26], ["Saúde", 155.71], ["Educação", 135.77], ["Assinaturas", 84.7], ["Lazer", 46.05]], "maiores": [["2026-05-05", "SUPERMERCADO BOM PRECO", "Mercado", 251.84], ["2026-05-22", "MARKETPLACE *COMPRA", "Compras", 239.46], ["2026-05-11", "SUPERMERCADO BOM PRECO", "Mercado", 215.06], ["2026-05-24", "POSTO CENTRAL", "Transporte", 193.65], ["2026-05-02", "SAQUE 24H", "Sem categoria", 188.43], ["2026-05-15", "ENERGIA ELETRICA DEB AUT", "Contas da casa", 143.17], ["2026-05-07", "POSTO CENTRAL", "Transporte", 140.07], ["2026-05-24", "POSTO CENTRAL", "Transporte", 136.59]], "sem_categoria": [["2026-05-02", "SAQUE 24H", -188.43], ["2026-05-06", "PAG*COMERCIO 1172", -59.06], ["2026-05-07", "PIX ENVIADO", -75.18], ["2026-05-23", "PAG*COMERCIO 5131", -36.55], ["2026-05-25", "PIX ENVIADO", -91.03], ["2026-05-31", "PIX ENVIADO", -129.33]]}, {"mes": "2026-06", "rotulo": "jun/26", "parcial": false, "entradas": 6949.48, "gastos": 5672.96, "sobrou": 1276.52, "fora": 300.0, "categorias": [["Moradia", 1670.0], ["Mercado", 851.22], ["Sem categoria", 573.06], ["Transporte", 534.17], ["Restaurantes e delivery", 502.58], ["Contas da casa", 388.75], ["Lazer", 377.2], ["Saúde", 277.42], ["Padaria e lanches", 191.87], ["Compras", 172.09], ["Assinaturas", 84.7], ["Educação", 49.9]], "maiores": [["2026-06-20", "SUPERMERCADO BOM PRECO", "Mercado", 261.65], ["2026-06-03", "SUPERMERCADO BOM PRECO", "Mercado", 237.84], ["2026-06-15", "SUPERMERCADO BOM PRECO", "Mercado", 224.78], ["2026-06-27", "POSTO CENTRAL", "Transporte", 215.18], ["2026-06-12", "SAQUE 24H", "Sem categoria", 199.58], ["2026-06-14", "MARKETPLACE *COMPRA", "Compras", 172.09], ["2026-06-15", "ENERGIA ELETRICA DEB AUT", "Contas da casa", 158.34], ["2026-06-12", "POSTO CENTRAL", "Transporte", 155.57]], "sem_categoria": [["2026-06-07", "PIX ENVIADO", -122.92], ["2026-06-09", "PIX ENVIADO", -120.85], ["2026-06-12", "SAQUE 24H", -199.58], ["2026-06-18", "PAG*COMERCIO 9832", -46.19], ["2026-06-23", "PIX ENVIADO", -83.52]]}, {"mes": "2026-07", "rotulo": "jul/26", "parcial": false, "entradas": 6493.82, "gastos": 7979.49, "sobrou": -1485.67, "fora": 300.0, "categorias": [["Viagem", 2220.0], ["Moradia", 1670.0], ["Mercado", 1262.17], ["Restaurantes e delivery", 624.35], ["Transporte", 496.83], ["Sem categoria", 457.21], ["Contas da casa", 398.0], ["Compras", 206.69], ["Saúde", 198.86], ["Lazer", 163.71], ["Padaria e lanches", 147.07], ["Assinaturas", 84.7], ["Educação", 49.9]], "maiores": [["2026-07-14", "POUSADA MAR AZUL", "Viagem", 1240.0], ["2026-07-02", "PASSAGEM AEREA VIAGEM", "Viagem", 980.0], ["2026-07-05", "ATACADO ECONOMIA", "Mercado", 373.47], ["2026-07-10", "SUPERMERCADO BOM PRECO", "Mercado", 361.11], ["2026-07-26", "SUPERMERCADO BOM PRECO", "Mercado", 273.33], ["2026-07-07", "MARKETPLACE *COMPRA", "Compras", 206.69], ["2026-07-31", "POSTO CENTRAL", "Transporte", 184.29], ["2026-07-10", "SAQUE 24H", "Sem categoria", 160.87]], "sem_categoria": [["2026-07-01", "PAG*COMERCIO 8808", -100.97], ["2026-07-01", "PIX ENVIADO", -91.1], ["2026-07-05", "PIX ENVIADO", -104.27], ["2026-07-10", "SAQUE 24H", -160.87]]}, {"mes": "2026-08", "rotulo": "ago/26", "parcial": false, "entradas": 6942.77, "gastos": 6100.03, "sobrou": 842.74, "fora": 300.0, "categorias": [["Moradia", 1670.0], ["Mercado", 1483.88], ["Transporte", 663.54], ["Compras", 420.88], ["Sem categoria", 404.61], ["Contas da casa", 362.96], ["Restaurantes e delivery", 311.96], ["Padaria e lanches", 239.95], ["Lazer", 225.96], ["Saúde", 181.69], ["Assinaturas", 84.7], ["Educação", 49.9]], "maiores": [["2026-08-12", "ATACADO ECONOMIA", "Mercado", 397.45], ["2026-08-02", "SUPERMERCADO BOM PRECO", "Mercado", 357.83], ["2026-08-14", "MARKETPLACE *COMPRA", "Compras", 264.54], ["2026-08-20", "SUPERMERCADO BOM PRECO", "Mercado", 262.57], ["2026-08-22", "SUPERMERCADO BOM PRECO", "Mercado", 239.26], ["2026-08-11", "POSTO CENTRAL", "Transporte", 213.21], ["2026-08-31", "POSTO CENTRAL", "Transporte", 181.2], ["2026-08-13", "SAQUE 24H", "Sem categoria", 171.16]], "sem_categoria": [["2026-08-03", "PIX ENVIADO", -92.11], ["2026-08-04", "PIX ENVIADO", -93.16], ["2026-08-13", "SAQUE 24H", -171.16], ["2026-08-26", "PIX ENVIADO", -48.18]]}, {"mes": "2026-09", "rotulo": "set/26", "parcial": false, "entradas": 7037.61, "gastos": 6344.83, "sobrou": 692.78, "fora": 300.0, "categorias": [["Moradia", 1670.0], ["Transporte", 1427.36], ["Mercado", 936.03], ["Sem categoria", 494.19], ["Compras", 441.41], ["Contas da casa", 366.88], ["Restaurantes e delivery", 326.08], ["Saúde", 238.03], ["Padaria e lanches", 192.48], ["Educação", 136.91], ["Assinaturas", 84.7], ["Lazer", 30.76]], "maiores": [["2026-09-23", "OFICINA MECANICA RODA BOA", "Transporte", 690.0], ["2026-09-21", "SUPERMERCADO BOM PRECO", "Mercado", 316.98], ["2026-09-07", "SUPERMERCADO BOM PRECO", "Mercado", 286.13], ["2026-09-19", "MARKETPLACE *COMPRA", "Compras", 264.3], ["2026-09-15", "SUPERMERCADO BOM PRECO", "Mercado", 235.9], ["2026-09-03", "SAQUE 24H", "Sem categoria", 194.87], ["2026-09-21", "POSTO CENTRAL", "Transporte", 187.17], ["2026-09-18", "POSTO CENTRAL", "Transporte", 150.94]], "sem_categoria": [["2026-09-03", "SAQUE 24H", -194.87], ["2026-09-05", "PIX ENVIADO", -20.2], ["2026-09-16", "PIX ENVIADO", -91.52], ["2026-09-21", "PAG*COMERCIO 7858", -125.69], ["2026-09-26", "PIX ENVIADO", -61.91]]}, {"mes": "2026-10", "rotulo": "out/26", "parcial": false, "entradas": 6522.74, "gastos": 5167.07, "sobrou": 1355.67, "fora": 300.0, "categorias": [["Moradia", 1670.0], ["Mercado", 749.08], ["Transporte", 503.74], ["Compras", 420.32], ["Contas da casa", 357.48], ["Saúde", 336.78], ["Restaurantes e delivery", 315.99], ["Lazer", 263.24], ["Sem categoria", 193.27], ["Padaria e lanches", 167.8], ["Educação", 104.67], ["Assinaturas", 84.7]], "maiores": [["2026-10-22", "SUPERMERCADO BOM PRECO", "Mercado", 244.4], ["2026-10-24", "SUPERMERCADO BOM PRECO", "Mercado", 230.0], ["2026-10-11", "MARKETPLACE *COMPRA", "Compras", 207.58], ["2026-10-09", "POSTO CENTRAL", "Transporte", 177.04], ["2026-10-28", "POSTO CENTRAL", "Transporte", 170.08], ["2026-10-31", "SUPERMERCADO BOM PRECO", "Mercado", 157.2], ["2026-10-15", "ENERGIA ELETRICA DEB AUT", "Contas da casa", 131.35], ["2026-10-06", "PAG*COMERCIO 8053", "Sem categoria", 125.57]], "sem_categoria": [["2026-10-06", "PAG*COMERCIO 8053", -125.57], ["2026-10-08", "PIX ENVIADO", -42.83], ["2026-10-10", "PIX ENVIADO", -24.87]]}, {"mes": "2026-11", "rotulo": "nov/26", "parcial": false, "entradas": 9900.91, "gastos": 8065.21, "sobrou": 1835.7, "fora": 300.0, "categorias": [["Mercado", 2283.51], ["Moradia", 1670.0], ["Compras", 1470.87], ["Transporte", 631.77], ["Sem categoria", 494.89], ["Saúde", 423.79], ["Contas da casa", 390.66], ["Restaurantes e delivery", 333.72], ["Padaria e lanches", 194.16], ["Assinaturas", 84.7], ["Educação", 49.9], ["Lazer", 37.24]], "maiores": [["2026-11-27", "MARKETPLACE *COMPRA", "Compras", 845.0], ["2026-11-26", "ATACADO ECONOMIA", "Mercado", 429.5], ["2026-11-08", "SUPERMERCADO BOM PRECO", "Mercado", 374.89], ["2026-11-21", "SUPERMERCADO BOM PRECO", "Mercado", 342.2], ["2026-11-10", "SUPERMERCADO BOM PRECO", "Mercado", 327.65], ["2026-11-29", "SUPERMERCADO BOM PRECO", "Mercado", 325.41], ["2026-11-02", "SUPERMERCADO BOM PRECO", "Mercado", 315.88], ["2026-11-15", "MARKETPLACE *COMPRA", "Compras", 287.13]], "sem_categoria": [["2026-11-03", "PIX ENVIADO", -22.68], ["2026-11-14", "SAQUE 24H", -181.46], ["2026-11-25", "PIX ENVIADO", -143.14], ["2026-11-26", "PIX ENVIADO", -147.61]]}], "recorrentes": [{"descricao": "PIX ENVIADO ALUGUEL", "categoria": "Moradia", "valor_mensal": 1350.0, "meses": 12, "primeiro_mes": "2025-12", "ultimo_mes": "2026-11", "ativa": 1, "custo_em_12_meses": 16200.0}, {"descricao": "CONDOMINIO RES JARDIM DEB AUT", "categoria": "Moradia", "valor_mensal": 320.0, "meses": 12, "primeiro_mes": "2025-12", "ultimo_mes": "2026-11", "ativa": 1, "custo_em_12_meses": 3840.0}, {"descricao": "ACADEMIA BOA FORMA", "categoria": "Saúde", "valor_mensal": 109.9, "meses": 12, "primeiro_mes": "2025-12", "ultimo_mes": "2026-11", "ativa": 1, "custo_em_12_meses": 1318.8}, {"descricao": "INTERNET FIBRA PROVEDOR", "categoria": "Contas da casa", "valor_mensal": 99.9, "meses": 12, "primeiro_mes": "2025-12", "ultimo_mes": "2026-11", "ativa": 1, "custo_em_12_meses": 1198.8}, {"descricao": "CELULAR PLANO CONTROLE", "categoria": "Contas da casa", "valor_mensal": 54.99, "meses": 12, "primeiro_mes": "2025-12", "ultimo_mes": "2026-11", "ativa": 1, "custo_em_12_meses": 659.88}, {"descricao": "CURSO ONLINE PLUS", "categoria": "Educação", "valor_mensal": 49.9, "meses": 7, "primeiro_mes": "2026-05", "ultimo_mes": "2026-11", "ativa": 1, "custo_em_12_meses": 598.8}, {"descricao": "STREAMING FILMES*MENSAL", "categoria": "Assinaturas", "valor_mensal": 39.9, "meses": 12, "primeiro_mes": "2025-12", "ultimo_mes": "2026-11", "ativa": 1, "custo_em_12_meses": 478.8}, {"descricao": "STREAMING MUSICA*FAMILIA", "categoria": "Assinaturas", "valor_mensal": 34.9, "meses": 12, "primeiro_mes": "2025-12", "ultimo_mes": "2026-11", "ativa": 1, "custo_em_12_meses": 418.8}, {"descricao": "NUVEM ARMAZENAMENTO 100GB", "categoria": "Assinaturas", "valor_mensal": 9.9, "meses": 12, "primeiro_mes": "2025-12", "ultimo_mes": "2026-11", "ativa": 1, "custo_em_12_meses": 118.8}, {"descricao": "APP JOGOS PREMIUM", "categoria": "Assinaturas", "valor_mensal": 14.9, "meses": 4, "primeiro_mes": "2025-12", "ultimo_mes": "2026-03", "ativa": 0, "custo_em_12_meses": 178.8}], "resumo": {"entradas": "R$ 85.589,14", "gastos": "R$ 77.932,37", "sobrou": "R$ 7.656,77", "pct_sobrou": "8,9", "gasto_medio_mes": "R$ 6.494,36", "recorrentes_mes": "R$ 2.069,39", "recorrentes_ativas": 9, "pct_sem_categoria": "6,2"}, "conclusoes": ["Saldo do período: em 12 meses entraram R$ 85.589,14 e foram gastos R$ 77.932,37. Sobraram R$ 7.656,77, ou 8,9% do que entrou. Desse valor, R$ 3.600,00 saíram da conta para o que está marcado como Ignorar (aplicação, por exemplo).", "Para onde vai o dinheiro: Moradia é a maior categoria, com 25,7% dos gastos (R$ 1.670,00 por mês). Moradia, Mercado, Transporte somam 57,0%.", "Meses: nov/26 teve o maior gasto (R$ 8.065,21). O pior saldo foi em jul/26 (-R$ 1.485,67) e o melhor em nov/26 (R$ 1.835,70). Meses em que saiu mais do que entrou: 2 (jan/26, jul/26).", "Gastos fixos: 9 cobranças se repetem todo mês com o mesmo valor e continuam ativas, somando R$ 2.069,39 por mês (R$ 24.832,68 em 12 meses). Uma outra parou de aparecer antes do último mês.", "Sem categoria: 6,2% dos gastos (R$ 4.844,16) não bateram com nenhuma regra, em 13 descrições diferentes. O maior gasto pontual (fora os fixos) foi POUSADA MAR AZUL (R$ 1.240,00, em 14/07/2026)."]}</script>
+<script>
+(function () {
+  var D = JSON.parse(document.getElementById("dados").textContent);
+  var meses = D.meses;
+  var fmt = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+  var fmt0 = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
+  function el(tag, cls, texto) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (texto !== undefined) e.textContent = texto;
+    return e;
+  }
+  function diaMes(iso) { return iso.slice(8, 10) + "/" + iso.slice(5, 7); }
+  function limpa(id) { var e = document.getElementById(id); e.textContent = ""; return e; }
+  function nomeMesLongo(m) {
+    var nomes = ["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
+    return nomes[parseInt(m.slice(5, 7), 10) - 1] + " de " + m.slice(0, 4);
+  }
+
+  if (!D.exemplo) document.getElementById("selo").style.background = "#e3f1ff";
+  if (D.exemplo) document.getElementById("rodape").textContent =
+    "Dados fictícios, gerados por gerar_exemplo.py. Nenhum lançamento é de uma pessoa real. Gerado por analise.py com SQL (SQLite) e Python (pandas).";
+
+  var mediaGasto = meses.reduce(function (s, m) { return s + m.gastos; }, 0) / meses.length;
+  var sel = document.getElementById("mes");
+  meses.forEach(function (m, i) { var o = el("option", "", m.rotulo); o.value = i; sel.appendChild(o); });
+
+  // gráfico do ano (fixo; só muda o destaque)
+  var maxAno = Math.max.apply(null, meses.map(function (m) { return Math.max(m.entradas, m.gastos); }));
+  var ano = limpa("ano"), rot = limpa("ano-rotulos");
+  meses.forEach(function (m, i) {
+    var c = el("div", "coluna");
+    c.tabIndex = 0;
+    c.setAttribute("role", "button");
+    c.title = m.rotulo + "\nEntrou: " + fmt.format(m.entradas) + "\nGastou: " + fmt.format(m.gastos) + "\nSobrou: " + fmt.format(m.sobrou);
+    c.setAttribute("aria-label", c.title.replace(/\n/g, ", "));
+    var e = el("i", "e"); e.style.height = (100 * m.entradas / maxAno) + "%";
+    var g = el("i", "g"); g.style.height = (100 * m.gastos / maxAno) + "%";
+    c.appendChild(e); c.appendChild(g);
+    c.addEventListener("click", function () { mostrar(i); });
+    c.addEventListener("keydown", function (ev) { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); mostrar(i); } });
+    ano.appendChild(c);
+    var r = el("div");
+    var nome = el("div", "", m.rotulo.slice(0, 3));
+    nome.appendChild(el("span", "a", m.rotulo.slice(3)));
+    r.appendChild(nome);
+    r.appendChild(el("div", "s" + (m.sobrou < 0 ? " neg" : ""), fmt0.format(m.sobrou)));
+    rot.appendChild(r);
+  });
+
+  // recorrentes (fixo)
+  var tb = limpa("recorrentes");
+  var ultimo = meses[meses.length - 1].mes;
+  D.recorrentes.forEach(function (r) {
+    var tr = el("tr");
+    tr.appendChild(el("td", "", r.descricao));
+    tr.appendChild(el("td", "", r.categoria));
+    tr.appendChild(el("td", "n", fmt.format(r.valor_mensal)));
+    tr.appendChild(el("td", "n", fmt0.format(r.custo_em_12_meses)));
+    var td = el("td");
+    var ativo = r.ultimo_mes === ultimo;
+    td.appendChild(el("span", "tag " + (ativo ? "ok" : "parou"),
+      ativo ? "ativa há " + r.meses + " meses" : "parou depois de " + nomeMesLongo(r.ultimo_mes)));
+    tr.appendChild(td);
+    tb.appendChild(tr);
+  });
+  if (!D.recorrentes.length) { var tr0 = el("tr"); var td0 = el("td", "", "Nenhum gasto repetido encontrado."); td0.colSpan = 5; tr0.appendChild(td0); tb.appendChild(tr0); }
+
+  var ol = limpa("conclusoes");
+  D.conclusoes.forEach(function (c) { ol.appendChild(el("li", "", c)); });
+
+  function mostrar(i) {
+    var m = meses[i];
+    sel.value = i;
+    document.getElementById("ant").disabled = i === 0;
+    document.getElementById("prox").disabled = i === meses.length - 1;
+    document.getElementById("titulo").textContent = "Resumo de " + nomeMesLongo(m.mes);
+    document.getElementById("aviso").style.display = m.parcial ? "block" : "none";
+
+    document.getElementById("k-entrou").textContent = fmt.format(m.entradas);
+    document.getElementById("k-entrou-x").textContent = "salário, Pix e outras entradas";
+    document.getElementById("k-gastou").textContent = fmt.format(m.gastos);
+    var dif = mediaGasto ? 100 * (m.gastos / mediaGasto - 1) : 0;
+    document.getElementById("k-gastou-x").textContent =
+      (Math.abs(dif) < 0.5 ? "igual à" : Math.abs(dif).toFixed(0).replace(".", ",") + "% " + (dif > 0 ? "acima da" : "abaixo da")) + " média de " + fmt0.format(mediaGasto);
+    var ks = document.getElementById("k-sobrou");
+    ks.textContent = fmt.format(m.sobrou);
+    ks.className = "valor" + (m.sobrou < 0 ? " neg" : "");
+    document.getElementById("k-sobrou-x").textContent = m.entradas > 0
+      ? (m.sobrou < 0 ? "gastou mais do que entrou" : (100 * m.sobrou / m.entradas).toFixed(1).replace(".", ",") + "% do que entrou")
+      : "";
+    document.getElementById("k-fora").textContent = fmt.format(m.fora);
+
+    // categorias do mês com a média do período
+    var box = limpa("categorias");
+    var maxCat = 0;
+    m.categorias.forEach(function (c) { maxCat = Math.max(maxCat, c[1], D.medias[c[0]] || 0); });
+    m.categorias.forEach(function (c) {
+      var linha = el("div", "cat");
+      var media = D.medias[c[0]] || 0;
+      linha.title = c[0] + ": " + fmt.format(c[1]) + " neste mês, média " + fmt.format(media);
+      linha.appendChild(el("div", "nome", c[0]));
+      var tr = el("div", "trilho");
+      var b = el("div", "barra" + (c[0] === "Sem categoria" ? " sem" : ""));
+      b.style.width = (100 * c[1] / maxCat) + "%";
+      var t = el("div", "media"); t.style.left = "calc(" + (100 * media / maxCat) + "% - 1px)";
+      tr.appendChild(b); tr.appendChild(t);
+      linha.appendChild(tr);
+      linha.appendChild(el("div", "valor", fmt.format(c[1])));
+      var d = media ? 100 * (c[1] / media - 1) : 0;
+      linha.appendChild(el("div", "dif", "média " + fmt0.format(media) +
+        (Math.abs(d) >= 25 ? " · " + Math.abs(d).toFixed(0) + "% " + (d > 0 ? "acima" : "abaixo") : "")));
+      box.appendChild(linha);
+    });
+
+    var ul = limpa("maiores");
+    m.maiores.forEach(function (g) {
+      var li = el("li");
+      li.appendChild(el("span", "dia", diaMes(g[0])));
+      var desc = el("span", "desc", g[1]); desc.appendChild(el("small", "", g[2]));
+      li.appendChild(desc);
+      li.appendChild(el("span", "v", fmt.format(g[3])));
+      ul.appendChild(li);
+    });
+
+    var us = limpa("semcat");
+    if (!m.sem_categoria.length) us.appendChild(el("li", "vazio", "Tudo categorizado neste mês."));
+    m.sem_categoria.forEach(function (g) {
+      var li = el("li");
+      li.appendChild(el("span", "dia", diaMes(g[0])));
+      li.appendChild(el("span", "desc", g[1]));
+      li.appendChild(el("span", "v", (g[2] > 0 ? "+" : "") + fmt.format(Math.abs(g[2]))));
+      us.appendChild(li);
+    });
+
+    Array.prototype.forEach.call(document.querySelectorAll(".coluna"), function (c, j) {
+      c.classList.toggle("ativa", j === i);
+      c.setAttribute("aria-pressed", j === i ? "true" : "false");
+    });
+  }
+
+  sel.addEventListener("change", function () { mostrar(parseInt(sel.value, 10)); });
+  document.getElementById("ant").addEventListener("click", function () { mostrar(Math.max(0, parseInt(sel.value, 10) - 1)); });
+  document.getElementById("prox").addEventListener("click", function () { mostrar(Math.min(meses.length - 1, parseInt(sel.value, 10) + 1)); });
+  mostrar(meses.length - 1);
+})();
+</script>
+</body>
+</html>

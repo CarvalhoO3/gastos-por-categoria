@@ -1,0 +1,555 @@
+"""
+Gastos por categoria a partir do extrato do banco (CSV).
+
+O que faz:
+1. Lê o extrato (data, descrição, valor), confere e carrega num banco SQLite em memória.
+2. Categoriza cada lançamento com as regras de categorias.csv (sql/00_categorizar.sql).
+3. Roda as consultas da pasta sql/ e salva cada resultado em CSV.
+4. Gera gráficos, numeros.json, conclusoes.md e um painel HTML com o resumo de cada mês.
+
+Como rodar:
+    python -I analise.py                      (usa o extrato fictício de exemplo/)
+    python -I analise.py meu_extrato.csv      (usa o seu extrato)
+
+Com o extrato de exemplo, a saída vai para resultados/, graficos/ e painel.html.
+Com o seu extrato, vai tudo para extratos/relatorio_<nome do arquivo>/, pasta que
+o .gitignore deixa fora do Git.
+"""
+import calendar
+import csv
+import html
+import json
+import sqlite3
+import sys
+import unicodedata
+from pathlib import Path
+from string import Template
+
+import matplotlib
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import pandas as pd
+from matplotlib.ticker import FuncFormatter
+
+PASTA = Path(__file__).resolve().parent
+SQL = PASTA / "sql"
+REGRAS = PASTA / "categorias.csv"
+EXEMPLO = PASTA / "exemplo" / "extrato_exemplo.csv"
+
+# cores (paleta validada: azul/laranja para entradas x gastos, azul/vermelho para sobra x falta)
+AZUL = "#257de0"
+LARANJA = "#f47230"
+VERMELHO = "#ec4647"
+CINZA = "#8a8a8a"
+TINTA = "#191919"
+TINTA_2 = "#666666"
+GRADE = "#e7e7e7"
+MESES = "jan fev mar abr mai jun jul ago set out nov dez".split()
+
+# nomes de coluna aceitos (comparados em minúsculas e sem acento)
+COLUNAS = {
+    "data": ["data", "data lancamento", "data do lancamento", "date"],
+    "descricao": ["descricao", "historico", "lancamento", "estabelecimento", "description"],
+    "valor": ["valor", "valor (r$)", "valor r$", "amount"],
+}
+
+plt.rcParams.update({
+    "font.size": 11,
+    "axes.spines.top": False,
+    "axes.spines.right": False,
+    "axes.edgecolor": "#c2c2c2",
+    "axes.titlesize": 13,
+    "axes.titleweight": "bold",
+    "axes.titlelocation": "left",
+    "axes.titlepad": 12,
+    "text.color": TINTA,
+    "axes.labelcolor": TINTA_2,
+    "xtick.color": TINTA_2,
+    "ytick.color": TINTA_2,
+})
+
+
+# ---------- formatação no padrão brasileiro ----------
+
+def br(valor: float, casas: int = 1) -> str:
+    texto = f"{valor:,.{casas}f}"
+    return texto.replace(",", "_").replace(".", ",").replace("_", ".")
+
+
+def reais(valor: float, casas: int = 2) -> str:
+    sinal = "-" if valor < 0 else ""
+    return f"{sinal}R$ {br(abs(valor), casas)}"
+
+
+def rotulo_mes(mes: str) -> str:
+    ano, numero = mes.split("-")
+    return f"{MESES[int(numero) - 1]}/{ano[2:]}"
+
+
+def sem_acento(texto: str) -> str:
+    texto = unicodedata.normalize("NFKD", str(texto))
+    return "".join(c for c in texto if not unicodedata.combining(c))
+
+
+def para_busca(texto: str) -> str:
+    """Maiúsculas, sem acento e com espaços simples: é assim que regra e descrição são comparadas."""
+    return " ".join(sem_acento(texto).upper().split())
+
+
+# ---------- 1. leitura e conferência do extrato ----------
+
+def ler_valor(texto: str) -> float | None:
+    """Aceita '-45,90', '-1.234,56', '1234.56', 'R$ -45,90' e '(45,90)'."""
+    t = str(texto).strip().replace("R$", "").replace(" ", "").replace(" ", "")
+    if not t or t.lower() == "nan":
+        return None
+    negativo = t.startswith("(") and t.endswith(")")
+    t = t.strip("()")
+    if "," in t and "." in t:
+        # o separador que aparece por último é o decimal
+        if t.rfind(",") > t.rfind("."):
+            t = t.replace(".", "").replace(",", ".")
+        else:
+            t = t.replace(",", "")
+    elif "," in t:
+        t = t.replace(",", ".")
+    try:
+        valor = float(t)
+    except ValueError:
+        return None
+    return -abs(valor) if negativo else valor
+
+
+def ler_data(serie: pd.Series) -> pd.Series:
+    """Tenta os formatos mais comuns de extrato; o que não casar vira NaT."""
+    resultado = pd.Series(pd.NaT, index=serie.index)
+    for formato in ["%d/%m/%Y", "%Y-%m-%d", "%d/%m/%y", "%d-%m-%Y", "%d.%m.%Y"]:
+        faltando = resultado.isna()
+        resultado[faltando] = pd.to_datetime(serie[faltando].str.strip().str[:10],
+                                             format=formato, errors="coerce")
+    return pd.to_datetime(resultado)
+
+
+def achar_coluna(colunas: list[str], nome: str) -> str:
+    normalizadas = {sem_acento(c).strip().lower(): c for c in colunas}
+    for apelido in COLUNAS[nome]:
+        if apelido in normalizadas:
+            return normalizadas[apelido]
+    raise SystemExit(
+        f"Não achei a coluna '{nome}' no extrato. Colunas encontradas: {', '.join(colunas)}.\n"
+        "O arquivo precisa ter as colunas data, descricao e valor (veja o README).")
+
+
+def ler_extrato(caminho: Path) -> pd.DataFrame:
+    if not caminho.exists():
+        raise SystemExit(f"Arquivo não encontrado: {caminho}")
+    bruto = caminho.read_bytes()
+    texto = None
+    for codificacao in ("utf-8-sig", "cp1252", "latin-1"):
+        try:
+            texto = bruto.decode(codificacao)
+            break
+        except UnicodeDecodeError:
+            continue
+    try:
+        separador = csv.Sniffer().sniff(texto[:5000], delimiters=";,\t").delimiter
+    except csv.Error:
+        separador = ";"
+
+    df = pd.read_csv(caminho, sep=separador, dtype=str, encoding=codificacao,
+                     keep_default_na=False)
+    df = df.rename(columns={
+        achar_coluna(list(df.columns), "data"): "data",
+        achar_coluna(list(df.columns), "descricao"): "descricao",
+        achar_coluna(list(df.columns), "valor"): "valor",
+    })[["data", "descricao", "valor"]]
+
+    print("Conferência do extrato")
+    print(f"  arquivo: {caminho.name} (separador '{separador}', {codificacao})")
+    print(f"  linhas lidas: {br(len(df), 0)}")
+    df["data"] = ler_data(df["data"])
+    df["valor"] = df["valor"].map(ler_valor)
+    df["descricao"] = df["descricao"].str.strip()
+
+    data_ruim = df["data"].isna()
+    valor_ruim = df["valor"].isna()
+    if data_ruim.any() or valor_ruim.any():
+        print(f"  descartadas: {int(data_ruim.sum())} com data inválida, "
+              f"{int(valor_ruim.sum())} com valor inválido "
+              "(ex.: linhas de saldo ou rodapé do banco)")
+    df = df[~data_ruim & ~valor_ruim]
+    zerados = int((df["valor"] == 0).sum())
+    if zerados:
+        print(f"  descartadas: {zerados} com valor zero")
+    df = df[df["valor"] != 0].copy()
+    if df.empty:
+        raise SystemExit("Nenhuma linha válida no extrato.")
+
+    repetidas = int(df.duplicated().sum())
+    print(f"  linhas válidas: {br(len(df), 0)}, de {df['data'].min():%d/%m/%Y} "
+          f"a {df['data'].max():%d/%m/%Y}")
+    print(f"  linhas idênticas (mesma data, descrição e valor): {repetidas} "
+          "(mantidas: duas compras iguais no mesmo dia acontecem)")
+    print(f"  entradas: {int((df['valor'] > 0).sum())}, saídas: {int((df['valor'] < 0).sum())}")
+    return df.sort_values("data").reset_index(drop=True)
+
+
+def meses_parciais(df: pd.DataFrame) -> list[str]:
+    """Primeiro ou último mês que o extrato só cobre em parte (começa depois do dia 3
+    ou termina antes de 3 dias do fim do mês)."""
+    parciais = []
+    inicio, fim = df["data"].min(), df["data"].max()
+    if inicio.day > 3:
+        parciais.append(inicio.strftime("%Y-%m"))
+    if fim.day < calendar.monthrange(fim.year, fim.month)[1] - 3:
+        parciais.append(fim.strftime("%Y-%m"))
+    return sorted(set(parciais))
+
+
+def ler_regras() -> pd.DataFrame:
+    regras = pd.read_csv(REGRAS, dtype=str, encoding="utf-8-sig").fillna("")
+    regras.columns = [sem_acento(c).strip().lower() for c in regras.columns]
+    regras["palavra_chave"] = regras["palavra_chave"].map(para_busca)
+    regras["categoria"] = regras["categoria"].str.strip()
+    regras = regras[(regras["palavra_chave"] != "") & (regras["categoria"] != "")]
+    regras["ordem"] = range(1, len(regras) + 1)
+    # % e _ são curingas no LIKE; aqui viram texto comum
+    regras["palavra_chave_like"] = (regras["palavra_chave"].str.replace("\\", "\\\\", regex=False)
+                                    .str.replace("%", "\\%", regex=False)
+                                    .str.replace("_", "\\_", regex=False))
+    repetidas = regras[regras.duplicated("palavra_chave", keep=False)]
+    if len(repetidas):
+        print("  aviso: palavras-chave repetidas em categorias.csv (vale a primeira): "
+              + ", ".join(sorted(set(repetidas["palavra_chave"]))))
+    print(f"  regras de categoria: {len(regras)} palavras-chave, "
+          f"{regras['categoria'].nunique()} categorias")
+    return regras
+
+
+# ---------- 2. banco e consultas ----------
+
+def montar_banco(df: pd.DataFrame, regras: pd.DataFrame) -> sqlite3.Connection:
+    con = sqlite3.connect(":memory:")
+    transacoes = pd.DataFrame({
+        "id": range(1, len(df) + 1),
+        "data": df["data"].dt.strftime("%Y-%m-%d"),
+        "mes": df["data"].dt.strftime("%Y-%m"),
+        "descricao": df["descricao"],
+        "descricao_busca": df["descricao"].map(para_busca),
+        "valor": df["valor"].round(2),
+    })
+    transacoes.to_sql("transacoes", con, index=False)
+    regras[["palavra_chave", "palavra_chave_like", "categoria", "ordem"]].to_sql(
+        "regras", con, index=False)
+    con.executescript((SQL / "00_categorizar.sql").read_text(encoding="utf-8"))
+    return con
+
+
+def rodar_consultas(con: sqlite3.Connection, destino: Path) -> dict[str, pd.DataFrame]:
+    destino.mkdir(parents=True, exist_ok=True)
+    resultados = {}
+    for arquivo in sorted(SQL.glob("*.sql")):
+        if arquivo.stem.startswith("00_"):
+            continue
+        df = pd.read_sql_query(arquivo.read_text(encoding="utf-8"), con)
+        df.to_csv(destino / f"{arquivo.stem}.csv", index=False, encoding="utf-8-sig")
+        resultados[arquivo.stem] = df
+        print(f"\n{arquivo.name}\n{df.head(20).to_string(index=False)}")
+    resultados["lancamentos"] = pd.read_sql_query(
+        "SELECT * FROM lancamentos ORDER BY data, id", con)
+    return resultados
+
+
+# ---------- 3. gráficos ----------
+
+def formato_reais(v: float, _pos: object = None) -> str:
+    return reais(v, 0)
+
+
+def salvar(fig: plt.Figure, pasta: Path, nome: str) -> None:
+    fig.tight_layout()
+    fig.savefig(pasta / nome, dpi=150, bbox_inches="tight", facecolor="white")
+    plt.close(fig)
+
+
+def grafico_categorias(df: pd.DataFrame, pasta: Path) -> None:
+    df = df.iloc[::-1]
+    fig, ax = plt.subplots(figsize=(9, 0.42 * len(df) + 1.2))
+    cores = [CINZA if c == "Sem categoria" else LARANJA for c in df["categoria"]]
+    ax.barh(df["categoria"], df["media_mensal"], color=cores, height=0.68)
+    for y, (media, pct) in enumerate(zip(df["media_mensal"], df["pct_do_total"])):
+        ax.text(media, y, f"  {reais(media, 0)}/mês ({br(pct)}%)", va="center", fontsize=10,
+                parse_math=False)
+    ax.set_xlim(0, df["media_mensal"].max() * 1.45)
+    ax.xaxis.set_visible(False)
+    ax.spines["bottom"].set_visible(False)
+    ax.set_title("Gasto médio por mês em cada categoria")
+    salvar(fig, pasta, "gastos_por_categoria.png")
+
+
+def grafico_entradas_gastos(df: pd.DataFrame, pasta: Path) -> None:
+    fig, ax = plt.subplots(figsize=(11, 4.2))
+    x = range(len(df))
+    largura = 0.38
+    ax.bar([i - largura / 2 for i in x], df["entradas"], width=largura - 0.02,
+           color=AZUL, label="Entrou")
+    ax.bar([i + largura / 2 for i in x], df["gastos"], width=largura - 0.02,
+           color=LARANJA, label="Gastou")
+    ax.set_xticks(list(x))
+    ax.set_xticklabels([rotulo_mes(m) for m in df["mes"]])
+    ax.yaxis.set_major_formatter(FuncFormatter(formato_reais))
+    ax.grid(axis="y", color=GRADE)
+    ax.set_axisbelow(True)
+    ax.legend(frameon=False, loc="upper left", ncol=2)
+    ax.set_ylim(0, max(df["entradas"].max(), df["gastos"].max()) * 1.18)
+    ax.set_title("Quanto entrou e quanto foi gasto em cada mês")
+    salvar(fig, pasta, "entradas_e_gastos.png")
+
+
+def grafico_sobrou(df: pd.DataFrame, pasta: Path) -> None:
+    fig, ax = plt.subplots(figsize=(11, 3.8))
+    cores = [AZUL if v >= 0 else VERMELHO for v in df["sobrou"]]
+    ax.bar(range(len(df)), df["sobrou"], color=cores, width=0.62)
+    for i, v in enumerate(df["sobrou"]):
+        ax.text(i, v, reais(v, 0), ha="center", va="bottom" if v >= 0 else "top",
+                fontsize=9, color=TINTA, parse_math=False)
+    ax.axhline(0, color="#c2c2c2", linewidth=1)
+    ax.set_xticks(range(len(df)))
+    ax.set_xticklabels([rotulo_mes(m) for m in df["mes"]])
+    ax.yaxis.set_major_formatter(FuncFormatter(formato_reais))
+    ax.grid(axis="y", color=GRADE)
+    ax.set_axisbelow(True)
+    topo = max(df["sobrou"].max(), 0)
+    fundo = min(df["sobrou"].min(), 0)
+    folga = (topo - fundo) * 0.15
+    ax.set_ylim(fundo - folga, topo + folga)
+    ax.set_title("Quanto sobrou em cada mês (entradas menos gastos)")
+    salvar(fig, pasta, "sobrou_por_mes.png")
+
+
+def grafico_recorrentes(df: pd.DataFrame, pasta: Path) -> None:
+    df = df[df["ativa"] == 1].sort_values("valor_mensal")
+    if df.empty:
+        return
+    fig, ax = plt.subplots(figsize=(9, 0.42 * len(df) + 1.2))
+    ax.barh(df["descricao"], df["valor_mensal"], color=LARANJA, height=0.65)
+    for y, (v, anual) in enumerate(zip(df["valor_mensal"], df["custo_em_12_meses"])):
+        ax.text(v, y, f"  {reais(v)}/mês  ({reais(anual, 0)} em 12 meses)", va="center",
+                fontsize=10, parse_math=False)
+    ax.set_xlim(0, df["valor_mensal"].max() * 1.9)
+    ax.xaxis.set_visible(False)
+    ax.spines["bottom"].set_visible(False)
+    ax.set_title("Gastos que se repetem todo mês com o mesmo valor (ainda ativos)")
+    salvar(fig, pasta, "recorrentes.png")
+
+
+# ---------- 4. números e conclusões ----------
+
+def calcular_numeros(r: dict[str, pd.DataFrame], parciais: list[str]) -> tuple[dict, list[str]]:
+    cat = r["01_gasto_por_categoria"]
+    res = r["03_resumo_mensal"]
+    rec = r["04_recorrentes"]
+    top = r["05_maiores_gastos"]
+    sem = r["06_sem_categoria"]
+
+    entradas = res["entradas"].sum()
+    gastos = res["gastos"].sum()
+    sobrou = res["sobrou"].sum()
+    n_meses = len(res)
+    cat_real = cat[cat["categoria"] != "Sem categoria"]
+    lider = cat_real.iloc[0]
+    sem_cat = cat[cat["categoria"] == "Sem categoria"]
+    pct_sem = float(sem_cat["pct_do_total"].sum())
+    ativas = rec[rec["ativa"] == 1]
+    vermelho = res[res["sobrou"] < 0]
+    pior = res.loc[res["sobrou"].idxmin()]
+    melhor = res.loc[res["sobrou"].idxmax()]
+    mais_gasto = res.loc[res["gastos"].idxmax()]
+    maior = top.iloc[0]
+
+    t = {
+        "periodo": f"{rotulo_mes(res['mes'].iloc[0])} a {rotulo_mes(res['mes'].iloc[-1])}",
+        "meses": n_meses,
+        "lancamentos": br(len(r["lancamentos"]), 0),
+        "entradas": reais(entradas),
+        "gastos": reais(gastos),
+        "sobrou": reais(sobrou),
+        "pct_sobrou": br(100 * sobrou / entradas) if entradas else "0,0",
+        "gasto_medio_mes": reais(gastos / n_meses),
+        "fora_das_contas": reais(res["fora_das_contas"].sum()),
+        "cat_lider": lider["categoria"],
+        "cat_lider_pct": br(lider["pct_do_total"]),
+        "cat_lider_media": reais(lider["media_mensal"]),
+        "top3_cat": ", ".join(cat_real["categoria"].head(3)),
+        "top3_cat_pct": br(cat_real["pct_do_total"].head(3).sum()),
+        "meses_no_vermelho": len(vermelho),
+        "meses_vermelho_lista": ", ".join(rotulo_mes(m) for m in vermelho["mes"]) or "nenhum",
+        "pior_mes": rotulo_mes(pior["mes"]),
+        "pior_mes_sobrou": reais(pior["sobrou"]),
+        "melhor_mes": rotulo_mes(melhor["mes"]),
+        "melhor_mes_sobrou": reais(melhor["sobrou"]),
+        "mes_mais_gasto": rotulo_mes(mais_gasto["mes"]),
+        "mes_mais_gasto_valor": reais(mais_gasto["gastos"]),
+        "recorrentes_ativas": len(ativas),
+        "recorrentes_mes": reais(ativas["valor_mensal"].sum()),
+        "recorrentes_12m": reais(ativas["custo_em_12_meses"].sum()),
+        "recorrentes_canceladas": int((rec["ativa"] == 0).sum()),
+        "maior_gasto": maior["descricao"],
+        "maior_gasto_valor": reais(maior["valor"]),
+        "maior_gasto_data": pd.to_datetime(maior["data"]).strftime("%d/%m/%Y"),
+        "pct_sem_categoria": br(pct_sem),
+        "sem_categoria_valor": reais(float(sem_cat["total"].sum())),
+        "sem_categoria_descricoes": len(sem),
+        "meses_parciais": ", ".join(rotulo_mes(m) for m in parciais) or "nenhum",
+    }
+
+    if sobrou >= 0:
+        saldo = f"Sobraram {t['sobrou']}, ou {t['pct_sobrou']}% do que entrou."
+        if res["fora_das_contas"].sum() > 0:
+            saldo += (f" Desse valor, {t['fora_das_contas']} saíram da conta para o que está"
+                      " marcado como Ignorar (aplicação, por exemplo).")
+    else:
+        saldo = f"Faltaram {reais(-sobrou)}: os gastos passaram as entradas."
+    canceladas = t["recorrentes_canceladas"]
+    if canceladas == 0:
+        texto_canceladas = "Nenhuma parou de aparecer antes do último mês."
+    elif canceladas == 1:
+        texto_canceladas = "Uma outra parou de aparecer antes do último mês."
+    else:
+        texto_canceladas = f"Outras {canceladas} pararam de aparecer antes do último mês."
+    vermelho_txt = (f"{t['meses_no_vermelho']} ({t['meses_vermelho_lista']})"
+                    if t["meses_no_vermelho"] else "nenhum")
+
+    conclusoes = [
+        f"Saldo do período: em {n_meses} meses entraram {t['entradas']} e foram gastos "
+        f"{t['gastos']}. {saldo}",
+        f"Para onde vai o dinheiro: {t['cat_lider']} é a maior categoria, com "
+        f"{t['cat_lider_pct']}% dos gastos ({t['cat_lider_media']} por mês). "
+        f"{t['top3_cat']} somam {t['top3_cat_pct']}%.",
+        f"Meses: {t['mes_mais_gasto']} teve o maior gasto ({t['mes_mais_gasto_valor']}). "
+        f"O pior saldo foi em {t['pior_mes']} ({t['pior_mes_sobrou']}) e o melhor em "
+        f"{t['melhor_mes']} ({t['melhor_mes_sobrou']}). Meses em que saiu mais do que "
+        f"entrou: {vermelho_txt}.",
+        f"Gastos fixos: {t['recorrentes_ativas']} cobranças se repetem todo mês com o mesmo "
+        f"valor e continuam ativas, somando {t['recorrentes_mes']} por mês "
+        f"({t['recorrentes_12m']} em 12 meses). {texto_canceladas}",
+        f"Sem categoria: {t['pct_sem_categoria']}% dos gastos ({t['sem_categoria_valor']}) "
+        f"não bateram com nenhuma regra, em {t['sem_categoria_descricoes']} descrições "
+        "diferentes. O maior gasto pontual (fora os fixos) foi "
+        f"{t['maior_gasto']} ({t['maior_gasto_valor']}, em {t['maior_gasto_data']}).",
+    ]
+    return t, conclusoes
+
+
+# ---------- 5. painel ----------
+
+def dados_painel(r: dict[str, pd.DataFrame], t: dict, conclusoes: list[str],
+                 parciais: list[str], exemplo: bool) -> dict:
+    lanc = r["lancamentos"]
+    res = r["03_resumo_mensal"]
+    por_mes = r["02_gasto_categoria_mes"]
+    cat = r["01_gasto_por_categoria"]
+    gastos = lanc[(lanc["tipo"] == "saida") & (lanc["categoria"] != "Ignorar")].copy()
+    gastos["gasto"] = -gastos["valor"]
+    gastos["categoria"] = gastos["categoria"].fillna("Sem categoria")
+    # mesma regra de "pontual" de sql/05_maiores_gastos.sql: fora o que se repete em 3+ meses
+    meses_por_par = gastos.groupby(["descricao_busca", "valor"])["mes"].transform("nunique")
+    pontuais = gastos[meses_por_par < 3]
+
+    meses = []
+    for _, linha in res.iterrows():
+        m = linha["mes"]
+        do_mes = pontuais[pontuais["mes"] == m]
+        cats = por_mes[por_mes["mes"] == m]
+        sem = lanc[(lanc["mes"] == m) & lanc["categoria"].isna()]
+        meses.append({
+            "mes": m,
+            "rotulo": rotulo_mes(m),
+            "parcial": m in parciais,
+            "entradas": float(linha["entradas"]),
+            "gastos": float(linha["gastos"]),
+            "sobrou": float(linha["sobrou"]),
+            "fora": float(linha["fora_das_contas"]),
+            "categorias": [[c, float(v)] for c, v in zip(cats["categoria"], cats["gasto"])],
+            "maiores": [[d, desc, c, float(v)] for d, desc, c, v in
+                        do_mes.nlargest(8, "gasto")[["data", "descricao", "categoria", "gasto"]]
+                        .itertuples(index=False)],
+            "sem_categoria": [[d, desc, float(v)] for d, desc, v in
+                              sem[["data", "descricao", "valor"]].itertuples(index=False)],
+        })
+    return {
+        "exemplo": exemplo,
+        "periodo": t["periodo"],
+        "medias": {c: float(v) for c, v in zip(cat["categoria"], cat["media_mensal"])},
+        "meses": meses,
+        "recorrentes": r["04_recorrentes"].to_dict(orient="records"),
+        "resumo": {k: t[k] for k in ["entradas", "gastos", "sobrou", "pct_sobrou",
+                                     "gasto_medio_mes", "recorrentes_mes",
+                                     "recorrentes_ativas", "pct_sem_categoria"]},
+        "conclusoes": conclusoes,
+    }
+
+
+def gerar_painel(dados: dict, destino: Path) -> None:
+    modelo = Template((PASTA / "painel_modelo.html").read_text(encoding="utf-8"))
+    # o JSON vai dentro de <script>; "</" escapado impede fechar a tag por engano
+    json_seguro = json.dumps(dados, ensure_ascii=False).replace("</", "<\\/")
+    titulo = "Exemplo fictício" if dados["exemplo"] else "Meu extrato"
+    destino.write_text(modelo.substitute(
+        dados=json_seguro, titulo=html.escape(titulo), periodo=html.escape(dados["periodo"])),
+        encoding="utf-8")
+
+
+# ---------- principal ----------
+
+def main() -> None:
+    if len(sys.argv) > 2:
+        raise SystemExit("Uso: python -I analise.py [caminho_do_extrato.csv]")
+    exemplo = len(sys.argv) == 1
+    if exemplo:
+        caminho = EXEMPLO
+        if not caminho.exists():
+            raise SystemExit("Extrato de exemplo não encontrado. Rode antes: python -I gerar_exemplo.py")
+        saida = PASTA
+    else:
+        caminho = Path(sys.argv[1]).expanduser().resolve()
+        # extrato real: tudo dentro de extratos/, que o .gitignore deixa fora do Git
+        saida = PASTA / "extratos" / f"relatorio_{caminho.stem}"
+    resultados_dir = saida / "resultados"
+    graficos_dir = saida / "graficos"
+    graficos_dir.mkdir(parents=True, exist_ok=True)
+
+    df = ler_extrato(caminho)
+    parciais = meses_parciais(df)
+    if parciais:
+        print("  aviso: meses cobertos só em parte pelo extrato: "
+              + ", ".join(rotulo_mes(m) for m in parciais))
+    regras = ler_regras()
+    con = montar_banco(df, regras)
+    r = rodar_consultas(con, resultados_dir)
+    con.close()
+
+    grafico_categorias(r["01_gasto_por_categoria"], graficos_dir)
+    grafico_entradas_gastos(r["03_resumo_mensal"], graficos_dir)
+    grafico_sobrou(r["03_resumo_mensal"], graficos_dir)
+    grafico_recorrentes(r["04_recorrentes"], graficos_dir)
+
+    t, conclusoes = calcular_numeros(r, parciais)
+    (resultados_dir / "numeros.json").write_text(
+        json.dumps({"texto": t, "conclusoes": conclusoes}, ensure_ascii=False, indent=2),
+        encoding="utf-8")
+    (resultados_dir / "conclusoes.md").write_text(
+        "\n".join(f"{i}. {c}" for i, c in enumerate(conclusoes, start=1)) + "\n",
+        encoding="utf-8")
+    painel = saida / "painel.html"
+    gerar_painel(dados_painel(r, t, conclusoes, parciais, exemplo), painel)
+
+    print("\nConclusões")
+    for i, c in enumerate(conclusoes, start=1):
+        print(f"  {i}. {c}")
+    print(f"\nPronto. Abra o painel no navegador: {painel}")
+
+
+if __name__ == "__main__":
+    main()

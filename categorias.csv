@@ -1,0 +1,34 @@
+palavra_chave,categoria
+SALARIO,Salário
+PIX RECEBIDO,Pix recebido
+ALUGUEL,Moradia
+CONDOMINIO,Moradia
+ENERGIA ELETRICA,Contas da casa
+AGUA E ESGOTO,Contas da casa
+INTERNET,Contas da casa
+CELULAR,Contas da casa
+SUPERMERCADO,Mercado
+ATACADO,Mercado
+PADARIA,Padaria e lanches
+RESTAURANTE,Restaurantes e delivery
+DELIVERY,Restaurantes e delivery
+POSTO,Transporte
+UBER,Transporte
+ESTACIONAMENTO,Transporte
+IPVA,Transporte
+OFICINA MECANICA,Transporte
+DROGARIA,Saúde
+CLINICA,Saúde
+ACADEMIA,Saúde
+STREAMING,Assinaturas
+NUVEM,Assinaturas
+APP JOGOS,Assinaturas
+CURSO ONLINE,Educação
+LIVRARIA,Educação
+MARKETPLACE,Compras
+LOJA DE ROUPAS,Compras
+CINEMA,Lazer
+BAR ESQUINA,Lazer
+PASSAGEM AEREA,Viagem
+POUSADA,Viagem
+APLICACAO,Ignorar

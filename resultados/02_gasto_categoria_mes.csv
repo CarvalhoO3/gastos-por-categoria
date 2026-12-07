@@ -1,0 +1,144 @@
+﻿mes,categoria,gasto
+2025-12,Mercado,1951.99
+2025-12,Moradia,1670.0
+2025-12,Compras,1388.82
+2025-12,Transporte,730.32
+2025-12,Restaurantes e delivery,524.72
+2025-12,Contas da casa,452.1
+2025-12,Lazer,308.26
+2025-12,Saúde,295.38
+2025-12,Sem categoria,275.13
+2025-12,Padaria e lanches,147.48
+2025-12,Educação,109.87
+2025-12,Assinaturas,99.6
+2026-01,Transporte,1981.06
+2026-01,Moradia,1670.0
+2026-01,Mercado,1235.68
+2026-01,Contas da casa,478.04
+2026-01,Saúde,377.78
+2026-01,Lazer,323.84
+2026-01,Padaria e lanches,277.67
+2026-01,Restaurantes e delivery,270.19
+2026-01,Compras,172.7
+2026-01,Sem categoria,116.44
+2026-01,Assinaturas,99.6
+2026-01,Educação,57.78
+2026-02,Moradia,1670.0
+2026-02,Mercado,887.23
+2026-02,Sem categoria,678.32
+2026-02,Transporte,669.12
+2026-02,Restaurantes e delivery,557.87
+2026-02,Contas da casa,459.79
+2026-02,Lazer,286.74
+2026-02,Saúde,280.31
+2026-02,Compras,236.22
+2026-02,Padaria e lanches,212.76
+2026-02,Assinaturas,99.6
+2026-02,Educação,54.56
+2026-03,Moradia,1670.0
+2026-03,Mercado,1143.71
+2026-03,Transporte,722.57
+2026-03,Compras,568.45
+2026-03,Contas da casa,429.51
+2026-03,Restaurantes e delivery,320.11
+2026-03,Sem categoria,299.09
+2026-03,Saúde,234.6
+2026-03,Padaria e lanches,198.83
+2026-03,Assinaturas,99.6
+2026-03,Lazer,42.84
+2026-04,Moradia,1670.0
+2026-04,Mercado,1313.68
+2026-04,Transporte,465.13
+2026-04,Saúde,445.77
+2026-04,Compras,407.17
+2026-04,Restaurantes e delivery,399.88
+2026-04,Contas da casa,399.07
+2026-04,Sem categoria,278.37
+2026-04,Padaria e lanches,271.25
+2026-04,Lazer,226.02
+2026-04,Assinaturas,84.7
+2026-05,Moradia,1670.0
+2026-05,Mercado,837.56
+2026-05,Transporte,620.74
+2026-05,Sem categoria,579.58
+2026-05,Restaurantes e delivery,576.7
+2026-05,Compras,492.62
+2026-05,Contas da casa,390.77
+2026-05,Padaria e lanches,215.26
+2026-05,Saúde,155.71
+2026-05,Educação,135.77
+2026-05,Assinaturas,84.7
+2026-05,Lazer,46.05
+2026-06,Moradia,1670.0
+2026-06,Mercado,851.22
+2026-06,Sem categoria,573.06
+2026-06,Transporte,534.17
+2026-06,Restaurantes e delivery,502.58
+2026-06,Contas da casa,388.75
+2026-06,Lazer,377.2
+2026-06,Saúde,277.42
+2026-06,Padaria e lanches,191.87
+2026-06,Compras,172.09
+2026-06,Assinaturas,84.7
+2026-06,Educação,49.9
+2026-07,Viagem,2220.0
+2026-07,Moradia,1670.0
+2026-07,Mercado,1262.17
+2026-07,Restaurantes e delivery,624.35
+2026-07,Transporte,496.83
+2026-07,Sem categoria,457.21
+2026-07,Contas da casa,398.0
+2026-07,Compras,206.69
+2026-07,Saúde,198.86
+2026-07,Lazer,163.71
+2026-07,Padaria e lanches,147.07
+2026-07,Assinaturas,84.7
+2026-07,Educação,49.9
+2026-08,Moradia,1670.0
+2026-08,Mercado,1483.88
+2026-08,Transporte,663.54
+2026-08,Compras,420.88
+2026-08,Sem categoria,404.61
+2026-08,Contas da casa,362.96
+2026-08,Restaurantes e delivery,311.96
+2026-08,Padaria e lanches,239.95
+2026-08,Lazer,225.96
+2026-08,Saúde,181.69
+2026-08,Assinaturas,84.7
+2026-08,Educação,49.9
+2026-09,Moradia,1670.0
+2026-09,Transporte,1427.36
+2026-09,Mercado,936.03
+2026-09,Sem categoria,494.19
+2026-09,Compras,441.41
+2026-09,Contas da casa,366.88
+2026-09,Restaurantes e delivery,326.08
+2026-09,Saúde,238.03
+2026-09,Padaria e lanches,192.48
+2026-09,Educação,136.91
+2026-09,Assinaturas,84.7
+2026-09,Lazer,30.76
+2026-10,Moradia,1670.0
+2026-10,Mercado,749.08
+2026-10,Transporte,503.74
+2026-10,Compras,420.32
+2026-10,Contas da casa,357.48
+2026-10,Saúde,336.78
+2026-10,Restaurantes e delivery,315.99
+2026-10,Lazer,263.24
+2026-10,Sem categoria,193.27
+2026-10,Padaria e lanches,167.8
+2026-10,Educação,104.67
+2026-10,Assinaturas,84.7
+2026-11,Mercado,2283.51
+2026-11,Moradia,1670.0
+2026-11,Compras,1470.87
+2026-11,Transporte,631.77
+2026-11,Sem categoria,494.89
+2026-11,Saúde,423.79
+2026-11,Contas da casa,390.66
+2026-11,Restaurantes e delivery,333.72
+2026-11,Padaria e lanches,194.16
+2026-11,Assinaturas,84.7
+2026-11,Educação,49.9
+2026-11,Lazer,37.24

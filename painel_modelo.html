@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gastos por categoria | $titulo</title>
+<style>
+  :root {
+    --fundo: #f4f5f7; --cartao: #ffffff; --tinta: #191919; --tinta-2: #5f5f5f;
+    --linha: #e7e7e7; --eixo: #c2c2c2; --entrou: #257de0; --gastou: #f47230;
+    --sem: #a3a3a3; --falta: #c62f30; --sobra: #1b64be; --selecao: #fff4ec;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--fundo); color: var(--tinta);
+         font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; line-height: 1.4; }
+  .pagina { max-width: 1120px; margin: 0 auto; padding: 28px 20px 40px; }
+  header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between;
+           gap: 16px; margin-bottom: 22px; }
+  .marca { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--tinta-2); }
+  h1 { margin: 4px 0 2px; font-size: 28px; letter-spacing: -.01em; }
+  .sub { margin: 0; color: var(--tinta-2); }
+  .selo { display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 999px;
+          background: #fff0d6; color: #6b4300; font-size: 12px; font-weight: 600; vertical-align: middle; }
+  .navmes { display: flex; align-items: center; gap: 6px; }
+  .navmes button, .navmes select { font: inherit; font-size: 15px; height: 40px; border: 1px solid var(--eixo);
+          background: var(--cartao); color: var(--tinta); border-radius: 8px; cursor: pointer; }
+  .navmes button { width: 40px; font-size: 18px; }
+  .navmes select { padding: 0 10px; min-width: 120px; }
+  .navmes button:disabled { opacity: .35; cursor: default; }
+  button:focus-visible, select:focus-visible, .coluna:focus-visible { outline: 3px solid #84b9f3; outline-offset: 2px; }
+  .cartao { background: var(--cartao); border: 1px solid rgba(11,11,11,.08); border-radius: 12px;
+            padding: 18px 20px; margin-bottom: 18px; }
+  h2 { font-size: 16px; margin: 0 0 4px; }
+  .nota { font-size: 13px; color: var(--tinta-2); margin: 0 0 14px; }
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 18px; }
+  .kpi { background: var(--cartao); border: 1px solid rgba(11,11,11,.08); border-radius: 12px; padding: 14px 16px; }
+  .kpi .nome { font-size: 13px; color: var(--tinta-2); display: flex; align-items: center; gap: 6px; }
+  .kpi .valor { font-size: 26px; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .kpi .extra { font-size: 13px; color: var(--tinta-2); margin-top: 2px; }
+  .ponto { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+  .neg { color: var(--falta); }
+  .aviso { background: #fff7e6; border: 1px solid #f3d9a4; border-radius: 10px; padding: 10px 14px;
+           font-size: 14px; margin-bottom: 18px; display: none; }
+  .duas { display: grid; grid-template-columns: 1.25fr 1fr; gap: 18px; }
+  .duas > .cartao { margin-bottom: 0; }
+  .bloco-duas { margin-bottom: 18px; }
+
+  /* barras de categoria */
+  .cat { display: grid; grid-template-columns: 150px 1fr 96px; align-items: center; gap: 10px; padding: 5px 0; }
+  .cat .nome { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cat .valor { text-align: right; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .trilho { position: relative; height: 18px; }
+  .barra { position: absolute; left: 0; top: 2px; height: 14px; border-radius: 0 4px 4px 0; background: var(--gastou); }
+  .barra.sem { background: var(--sem); }
+  .media { position: absolute; top: -1px; width: 2px; height: 20px; background: var(--tinta); border-radius: 1px; }
+  .cat .dif { grid-column: 2 / 4; font-size: 12px; color: var(--tinta-2); margin-top: -4px; }
+  .legenda { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12.5px; color: var(--tinta-2); margin-bottom: 10px; }
+  .legenda span { display: inline-flex; align-items: center; gap: 6px; }
+  .traco { width: 2px; height: 14px; background: var(--tinta); display: inline-block; }
+
+  /* listas */
+  .lista { list-style: none; margin: 0; padding: 0; }
+  .lista li { display: grid; grid-template-columns: 52px 1fr auto; gap: 10px; padding: 8px 0;
+              border-top: 1px solid var(--linha); font-size: 14px; align-items: baseline; }
+  .lista li:first-child { border-top: 0; }
+  .lista .dia { color: var(--tinta-2); font-variant-numeric: tabular-nums; }
+  .lista .desc { overflow-wrap: anywhere; }
+  .lista .desc small { display: block; color: var(--tinta-2); font-size: 12px; }
+  .lista .v { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .vazio { color: var(--tinta-2); font-size: 14px; margin: 6px 0; }
+
+  /* gráfico do ano */
+  .ano { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; align-items: end;
+         height: 210px; border-bottom: 1px solid var(--eixo); }
+  .coluna { height: 100%; display: flex; align-items: flex-end; justify-content: center; gap: 2px;
+            border-radius: 6px 6px 0 0; cursor: pointer; padding: 0 2px; }
+  .coluna:hover { background: #f3f3f3; }
+  .coluna.ativa { background: var(--selecao); }
+  .coluna i { display: block; width: 42%; max-width: 22px; border-radius: 4px 4px 0 0; }
+  .coluna .e { background: var(--entrou); }
+  .coluna .g { background: var(--gastou); }
+  .rotulos { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; margin-top: 6px; }
+  .rotulos div { text-align: center; font-size: 12px; color: var(--tinta-2); }
+  .rotulos .s { font-size: 11.5px; font-weight: 600; color: var(--tinta); font-variant-numeric: tabular-nums; }
+  .rotulos .s.neg { color: var(--falta); }
+
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { text-align: left; font-size: 12px; color: var(--tinta-2); font-weight: 600; padding: 6px 8px;
+       border-bottom: 1px solid var(--eixo); }
+  td { padding: 8px; border-bottom: 1px solid var(--linha); }
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .tag { font-size: 12px; padding: 1px 8px; border-radius: 999px; white-space: nowrap; }
+  .tag.ok { background: #e3f1ff; color: #0f4a96; }
+  .tag.parou { background: #efefef; color: #555; }
+  .tabela-rolagem { overflow-x: auto; }
+  ol.conclusoes { margin: 0; padding-left: 20px; }
+  ol.conclusoes li { margin: 6px 0; }
+  footer { font-size: 12.5px; color: var(--tinta-2); margin-top: 10px; }
+
+  @media (max-width: 860px) {
+    .kpis { grid-template-columns: repeat(2, 1fr); }
+    .duas { grid-template-columns: 1fr; }
+    .duas > .cartao { margin-bottom: 18px; }
+    .bloco-duas { margin-bottom: 0; }
+  }
+  @media (max-width: 520px) {
+    .pagina { padding: 18px 12px 32px; }
+    h1 { font-size: 23px; }
+    .kpi .valor { font-size: 21px; }
+    .cat { grid-template-columns: 1fr 88px; }
+    .cat .trilho { grid-column: 1 / 3; grid-row: 2; }
+    .cat .dif { grid-column: 1 / 3; }
+    .ano { height: 160px; gap: 2px; }
+    .rotulos { gap: 2px; }
+    .rotulos .s, .rotulos .a, .so-largo { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="pagina">
+  <header>
+    <div>
+      <div class="marca">Gastos por categoria</div>
+      <h1 id="titulo">Resumo do mês</h1>
+      <p class="sub">Extrato de $periodo <span class="selo" id="selo">$titulo</span></p>
+    </div>
+    <div class="navmes" aria-label="Escolher mês">
+      <button id="ant" type="button" aria-label="Mês anterior">&#8249;</button>
+      <select id="mes" aria-label="Mês"></select>
+      <button id="prox" type="button" aria-label="Próximo mês">&#8250;</button>
+    </div>
+  </header>
+
+  <div class="aviso" id="aviso">O extrato cobre só uma parte deste mês. Os totais estão incompletos.</div>
+
+  <section class="kpis">
+    <div class="kpi"><div class="nome"><span class="ponto" style="background:var(--entrou)"></span>Entrou</div>
+      <div class="valor" id="k-entrou"></div><div class="extra" id="k-entrou-x"></div></div>
+    <div class="kpi"><div class="nome"><span class="ponto" style="background:var(--gastou)"></span>Gastou</div>
+      <div class="valor" id="k-gastou"></div><div class="extra" id="k-gastou-x"></div></div>
+    <div class="kpi"><div class="nome">Sobrou</div>
+      <div class="valor" id="k-sobrou"></div><div class="extra" id="k-sobrou-x"></div></div>
+    <div class="kpi"><div class="nome">Guardado / fora das contas</div>
+      <div class="valor" id="k-fora"></div><div class="extra">categoria "Ignorar"</div></div>
+  </section>
+
+  <div class="duas bloco-duas">
+    <section class="cartao">
+      <h2>Gastos por categoria no mês</h2>
+      <div class="legenda">
+        <span><span class="ponto" style="background:var(--gastou)"></span>este mês</span>
+        <span><span class="traco"></span>média mensal do período</span>
+      </div>
+      <div id="categorias"></div>
+    </section>
+    <section class="cartao">
+      <h2>Maiores gastos do mês</h2>
+      <p class="nota">Os 8 maiores, fora os gastos fixos (que estão na tabela mais abaixo).</p>
+      <ul class="lista" id="maiores"></ul>
+      <h2 style="margin-top:18px">Sem categoria no mês</h2>
+      <p class="nota">Para classificar, crie uma regra em <code>categorias.csv</code> e rode de novo.</p>
+      <ul class="lista" id="semcat"></ul>
+    </section>
+  </div>
+
+  <section class="cartao">
+    <h2>Mês a mês</h2>
+    <div class="legenda">
+      <span><span class="ponto" style="background:var(--entrou)"></span>entrou</span>
+      <span><span class="ponto" style="background:var(--gastou)"></span>gastou</span>
+      <span><span class="so-largo">número embaixo = quanto sobrou. </span>Clique num mês para abrir.</span>
+    </div>
+    <div class="ano" id="ano"></div>
+    <div class="rotulos" id="ano-rotulos"></div>
+  </section>
+
+  <section class="cartao">
+    <h2>Gastos que se repetem todo mês</h2>
+    <p class="nota">Mesma descrição e mesmo valor, uma vez por mês, por 3 meses seguidos ou mais. Assinaturas e contas fixas aparecem aqui.</p>
+    <div class="tabela-rolagem"><table>
+      <thead><tr><th>Descrição</th><th>Categoria</th><th class="n">Por mês</th><th class="n">Em 12 meses</th><th>Situação</th></tr></thead>
+      <tbody id="recorrentes"></tbody>
+    </table></div>
+  </section>
+
+  <section class="cartao">
+    <h2>O período inteiro</h2>
+    <ol class="conclusoes" id="conclusoes"></ol>
+  </section>
+
+  <footer id="rodape">Gerado por analise.py com SQL (SQLite) e Python (pandas).</footer>
+</div>
+
+<script id="dados" type="application/json">$dados</script>
+<script>
+(function () {
+  var D = JSON.parse(document.getElementById("dados").textContent);
+  var meses = D.meses;
+  var fmt = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+  var fmt0 = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
+  function el(tag, cls, texto) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (texto !== undefined) e.textContent = texto;
+    return e;
+  }
+  function diaMes(iso) { return iso.slice(8, 10) + "/" + iso.slice(5, 7); }
+  function limpa(id) { var e = document.getElementById(id); e.textContent = ""; return e; }
+  function nomeMesLongo(m) {
+    var nomes = ["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
+    return nomes[parseInt(m.slice(5, 7), 10) - 1] + " de " + m.slice(0, 4);
+  }
+
+  if (!D.exemplo) document.getElementById("selo").style.background = "#e3f1ff";
+  if (D.exemplo) document.getElementById("rodape").textContent =
+    "Dados fictícios, gerados por gerar_exemplo.py. Nenhum lançamento é de uma pessoa real. Gerado por analise.py com SQL (SQLite) e Python (pandas).";
+
+  var mediaGasto = meses.reduce(function (s, m) { return s + m.gastos; }, 0) / meses.length;
+  var sel = document.getElementById("mes");
+  meses.forEach(function (m, i) { var o = el("option", "", m.rotulo); o.value = i; sel.appendChild(o); });
+
+  // gráfico do ano (fixo; só muda o destaque)
+  var maxAno = Math.max.apply(null, meses.map(function (m) { return Math.max(m.entradas, m.gastos); }));
+  var ano = limpa("ano"), rot = limpa("ano-rotulos");
+  meses.forEach(function (m, i) {
+    var c = el("div", "coluna");
+    c.tabIndex = 0;
+    c.setAttribute("role", "button");
+    c.title = m.rotulo + "\nEntrou: " + fmt.format(m.entradas) + "\nGastou: " + fmt.format(m.gastos) + "\nSobrou: " + fmt.format(m.sobrou);
+    c.setAttribute("aria-label", c.title.replace(/\n/g, ", "));
+    var e = el("i", "e"); e.style.height = (100 * m.entradas / maxAno) + "%";
+    var g = el("i", "g"); g.style.height = (100 * m.gastos / maxAno) + "%";
+    c.appendChild(e); c.appendChild(g);
+    c.addEventListener("click", function () { mostrar(i); });
+    c.addEventListener("keydown", function (ev) { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); mostrar(i); } });
+    ano.appendChild(c);
+    var r = el("div");
+    var nome = el("div", "", m.rotulo.slice(0, 3));
+    nome.appendChild(el("span", "a", m.rotulo.slice(3)));
+    r.appendChild(nome);
+    r.appendChild(el("div", "s" + (m.sobrou < 0 ? " neg" : ""), fmt0.format(m.sobrou)));
+    rot.appendChild(r);
+  });
+
+  // recorrentes (fixo)
+  var tb = limpa("recorrentes");
+  var ultimo = meses[meses.length - 1].mes;
+  D.recorrentes.forEach(function (r) {
+    var tr = el("tr");
+    tr.appendChild(el("td", "", r.descricao));
+    tr.appendChild(el("td", "", r.categoria));
+    tr.appendChild(el("td", "n", fmt.format(r.valor_mensal)));
+    tr.appendChild(el("td", "n", fmt0.format(r.custo_em_12_meses)));
+    var td = el("td");
+    var ativo = r.ultimo_mes === ultimo;
+    td.appendChild(el("span", "tag " + (ativo ? "ok" : "parou"),
+      ativo ? "ativa há " + r.meses + " meses" : "parou depois de " + nomeMesLongo(r.ultimo_mes)));
+    tr.appendChild(td);
+    tb.appendChild(tr);
+  });
+  if (!D.recorrentes.length) { var tr0 = el("tr"); var td0 = el("td", "", "Nenhum gasto repetido encontrado."); td0.colSpan = 5; tr0.appendChild(td0); tb.appendChild(tr0); }
+
+  var ol = limpa("conclusoes");
+  D.conclusoes.forEach(function (c) { ol.appendChild(el("li", "", c)); });
+
+  function mostrar(i) {
+    var m = meses[i];
+    sel.value = i;
+    document.getElementById("ant").disabled = i === 0;
+    document.getElementById("prox").disabled = i === meses.length - 1;
+    document.getElementById("titulo").textContent = "Resumo de " + nomeMesLongo(m.mes);
+    document.getElementById("aviso").style.display = m.parcial ? "block" : "none";
+
+    document.getElementById("k-entrou").textContent = fmt.format(m.entradas);
+    document.getElementById("k-entrou-x").textContent = "salário, Pix e outras entradas";
+    document.getElementById("k-gastou").textContent = fmt.format(m.gastos);
+    var dif = mediaGasto ? 100 * (m.gastos / mediaGasto - 1) : 0;
+    document.getElementById("k-gastou-x").textContent =
+      (Math.abs(dif) < 0.5 ? "igual à" : Math.abs(dif).toFixed(0).replace(".", ",") + "% " + (dif > 0 ? "acima da" : "abaixo da")) + " média de " + fmt0.format(mediaGasto);
+    var ks = document.getElementById("k-sobrou");
+    ks.textContent = fmt.format(m.sobrou);
+    ks.className = "valor" + (m.sobrou < 0 ? " neg" : "");
+    document.getElementById("k-sobrou-x").textContent = m.entradas > 0
+      ? (m.sobrou < 0 ? "gastou mais do que entrou" : (100 * m.sobrou / m.entradas).toFixed(1).replace(".", ",") + "% do que entrou")
+      : "";
+    document.getElementById("k-fora").textContent = fmt.format(m.fora);
+
+    // categorias do mês com a média do período
+    var box = limpa("categorias");
+    var maxCat = 0;
+    m.categorias.forEach(function (c) { maxCat = Math.max(maxCat, c[1], D.medias[c[0]] || 0); });
+    m.categorias.forEach(function (c) {
+      var linha = el("div", "cat");
+      var media = D.medias[c[0]] || 0;
+      linha.title = c[0] + ": " + fmt.format(c[1]) + " neste mês, média " + fmt.format(media);
+      linha.appendChild(el("div", "nome", c[0]));
+      var tr = el("div", "trilho");
+      var b = el("div", "barra" + (c[0] === "Sem categoria" ? " sem" : ""));
+      b.style.width = (100 * c[1] / maxCat) + "%";
+      var t = el("div", "media"); t.style.left = "calc(" + (100 * media / maxCat) + "% - 1px)";
+      tr.appendChild(b); tr.appendChild(t);
+      linha.appendChild(tr);
+      linha.appendChild(el("div", "valor", fmt.format(c[1])));
+      var d = media ? 100 * (c[1] / media - 1) : 0;
+      linha.appendChild(el("div", "dif", "média " + fmt0.format(media) +
+        (Math.abs(d) >= 25 ? " · " + Math.abs(d).toFixed(0) + "% " + (d > 0 ? "acima" : "abaixo") : "")));
+      box.appendChild(linha);
+    });
+
+    var ul = limpa("maiores");
+    m.maiores.forEach(function (g) {
+      var li = el("li");
+      li.appendChild(el("span", "dia", diaMes(g[0])));
+      var desc = el("span", "desc", g[1]); desc.appendChild(el("small", "", g[2]));
+      li.appendChild(desc);
+      li.appendChild(el("span", "v", fmt.format(g[3])));
+      ul.appendChild(li);
+    });
+
+    var us = limpa("semcat");
+    if (!m.sem_categoria.length) us.appendChild(el("li", "vazio", "Tudo categorizado neste mês."));
+    m.sem_categoria.forEach(function (g) {
+      var li = el("li");
+      li.appendChild(el("span", "dia", diaMes(g[0])));
+      li.appendChild(el("span", "desc", g[1]));
+      li.appendChild(el("span", "v", (g[2] > 0 ? "+" : "") + fmt.format(Math.abs(g[2]))));
+      us.appendChild(li);
+    });
+
+    Array.prototype.forEach.call(document.querySelectorAll(".coluna"), function (c, j) {
+      c.classList.toggle("ativa", j === i);
+      c.setAttribute("aria-pressed", j === i ? "true" : "false");
+    });
+  }
+
+  sel.addEventListener("change", function () { mostrar(parseInt(sel.value, 10)); });
+  document.getElementById("ant").addEventListener("click", function () { mostrar(Math.max(0, parseInt(sel.value, 10) - 1)); });
+  document.getElementById("prox").addEventListener("click", function () { mostrar(Math.min(meses.length - 1, parseInt(sel.value, 10) + 1)); });
+  mostrar(meses.length - 1);
+})();
+</script>
+</body>
+</html>

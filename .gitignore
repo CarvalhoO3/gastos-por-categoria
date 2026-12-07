@@ -1,0 +1,6 @@
+# extratos reais e os relatórios gerados a partir deles: nunca vão para o Git
+extratos/
+__pycache__/
+.venv/
+linkedin.txt
+.playwright-mcp/
