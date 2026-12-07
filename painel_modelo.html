@@ -3,340 +3,1042 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Gastos por categoria | $titulo</title>
+<title>Gastos por categoria | $titulo | Luan Carvalho</title>
+<meta name="description" content="Painel de gastos por categoria a partir do extrato do banco: SQL (SQLite), Python e um painel com filtro por mês e por categoria.">
+<meta name="theme-color" content="#ECEEE9">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='1' y='1' width='14' height='14' rx='2' fill='%23F2C230' stroke='%2318202D' stroke-width='2'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400..800&display=swap">
+<script>document.documentElement.classList.add("js");</script>
 <style>
+  /* Mesma família visual do portfólio (carvalhoo3.github.io): papel frio, tinta grafite,
+     cobalto para o que se clica e marca-texto amarelo só no número que importa. */
   :root {
-    --fundo: #f4f5f7; --cartao: #ffffff; --tinta: #191919; --tinta-2: #5f5f5f;
-    --linha: #e7e7e7; --eixo: #c2c2c2; --entrou: #257de0; --gastou: #f47230;
-    --sem: #a3a3a3; --falta: #c62f30; --sobra: #1b64be; --selecao: #fff4ec;
+    --papel: #ECEEE9;
+    --papel-2: #E1E5DE;
+    --folha: #F7F8F5;
+    --tinta: #18202D;
+    --grafite: #475163;
+    --linha: rgba(24, 32, 45, 0.14);
+    --linha-forte: rgba(24, 32, 45, 0.28);
+    --cobalto: #2B45D8;
+    --cobalto-escuro: #1F34AE;
+    --cobalto-claro: #E4E8FB;
+    --marca-texto: #F2C230;
+    --barra: #4F5A6E;
+    --falta: #B3261E;
+
+    --fonte: "Schibsted Grotesk", "Segoe UI", system-ui, -apple-system, sans-serif;
+    --titulo: clamp(2.25rem, 1.6rem + 2.6vw, 3.5rem);
+    --h2: clamp(1.375rem, 1.15rem + 0.9vw, 1.875rem);
+    --pequeno: 0.875rem;
+    --mini: 0.8125rem;
+    --margem: clamp(1rem, 0.5rem + 2.6vw, 3rem);
+    --largura: 76rem;
+    --raio: 6px;
+    --saida: cubic-bezier(0.16, 1, 0.3, 1);
+    --rapido: 160ms;
   }
-  * { box-sizing: border-box; }
-  body { margin: 0; background: var(--fundo); color: var(--tinta);
-         font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; line-height: 1.4; }
-  .pagina { max-width: 1120px; margin: 0 auto; padding: 28px 20px 40px; }
-  header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between;
-           gap: 16px; margin-bottom: 22px; }
-  .marca { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--tinta-2); }
-  h1 { margin: 4px 0 2px; font-size: 28px; letter-spacing: -.01em; }
-  .sub { margin: 0; color: var(--tinta-2); }
-  .selo { display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 999px;
-          background: #fff0d6; color: #6b4300; font-size: 12px; font-weight: 600; vertical-align: middle; }
-  .navmes { display: flex; align-items: center; gap: 6px; }
-  .navmes button, .navmes select { font: inherit; font-size: 15px; height: 40px; border: 1px solid var(--eixo);
-          background: var(--cartao); color: var(--tinta); border-radius: 8px; cursor: pointer; }
-  .navmes button { width: 40px; font-size: 18px; }
-  .navmes select { padding: 0 10px; min-width: 120px; }
-  .navmes button:disabled { opacity: .35; cursor: default; }
-  button:focus-visible, select:focus-visible, .coluna:focus-visible { outline: 3px solid #84b9f3; outline-offset: 2px; }
-  .cartao { background: var(--cartao); border: 1px solid rgba(11,11,11,.08); border-radius: 12px;
-            padding: 18px 20px; margin-bottom: 18px; }
-  h2 { font-size: 16px; margin: 0 0 4px; }
-  .nota { font-size: 13px; color: var(--tinta-2); margin: 0 0 14px; }
-  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 18px; }
-  .kpi { background: var(--cartao); border: 1px solid rgba(11,11,11,.08); border-radius: 12px; padding: 14px 16px; }
-  .kpi .nome { font-size: 13px; color: var(--tinta-2); display: flex; align-items: center; gap: 6px; }
-  .kpi .valor { font-size: 26px; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
-  .kpi .extra { font-size: 13px; color: var(--tinta-2); margin-top: 2px; }
-  .ponto { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+  *, *::before, *::after { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; scroll-padding-top: 6rem; }
+  body {
+    margin: 0; background: var(--papel); color: var(--tinta);
+    font-family: var(--fonte); font-size: 1rem; line-height: 1.55;
+    -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale;
+  }
+  ::selection { background: var(--marca-texto); color: var(--tinta); }
+  a { color: var(--cobalto); text-underline-offset: 0.2em; text-decoration-thickness: 1px; }
+  a:hover { color: var(--cobalto-escuro); text-decoration-thickness: 2px; }
+  :focus-visible { outline: 3px solid var(--cobalto); outline-offset: 2px; border-radius: 2px; }
+  h1, h2, h3 { margin: 0; line-height: 1.08; font-weight: 750; letter-spacing: -0.025em; text-wrap: balance; }
+  p { margin: 0 0 0.75em; }
+  code { font-size: 0.92em; background: var(--papel-2); padding: 0.05em 0.35em; border-radius: 3px; }
+  .num { font-variant-numeric: tabular-nums; }
   .neg { color: var(--falta); }
-  .aviso { background: #fff7e6; border: 1px solid #f3d9a4; border-radius: 10px; padding: 10px 14px;
-           font-size: 14px; margin-bottom: 18px; display: none; }
-  .duas { display: grid; grid-template-columns: 1.25fr 1fr; gap: 18px; }
-  .duas > .cartao { margin-bottom: 0; }
-  .bloco-duas { margin-bottom: 18px; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  html:not(.js) .so-js { display: none !important; }
+  .js .sem-js { display: none !important; }
+  [hidden] { display: none !important; }
 
-  /* barras de categoria */
-  .cat { display: grid; grid-template-columns: 150px 1fr 96px; align-items: center; gap: 10px; padding: 5px 0; }
-  .cat .nome { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .cat .valor { text-align: right; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
-  .trilho { position: relative; height: 18px; }
-  .barra { position: absolute; left: 0; top: 2px; height: 14px; border-radius: 0 4px 4px 0; background: var(--gastou); }
-  .barra.sem { background: var(--sem); }
-  .media { position: absolute; top: -1px; width: 2px; height: 20px; background: var(--tinta); border-radius: 1px; }
-  .cat .dif { grid-column: 2 / 4; font-size: 12px; color: var(--tinta-2); margin-top: -4px; }
-  .legenda { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12.5px; color: var(--tinta-2); margin-bottom: 10px; }
-  .legenda span { display: inline-flex; align-items: center; gap: 6px; }
-  .traco { width: 2px; height: 14px; background: var(--tinta); display: inline-block; }
+  .pular { position: absolute; left: 1rem; top: -4rem; z-index: 30; background: var(--tinta); color: var(--papel); padding: 0.75rem 1rem; }
+  .pular:focus { top: 1rem; color: var(--papel); }
 
-  /* listas */
-  .lista { list-style: none; margin: 0; padding: 0; }
-  .lista li { display: grid; grid-template-columns: 52px 1fr auto; gap: 10px; padding: 8px 0;
-              border-top: 1px solid var(--linha); font-size: 14px; align-items: baseline; }
-  .lista li:first-child { border-top: 0; }
-  .lista .dia { color: var(--tinta-2); font-variant-numeric: tabular-nums; }
-  .lista .desc { overflow-wrap: anywhere; }
-  .lista .desc small { display: block; color: var(--tinta-2); font-size: 12px; }
-  .lista .v { font-weight: 600; font-variant-numeric: tabular-nums; }
-  .vazio { color: var(--tinta-2); font-size: 14px; margin: 6px 0; }
-
-  /* gráfico do ano */
-  .ano { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; align-items: end;
-         height: 210px; border-bottom: 1px solid var(--eixo); }
-  .coluna { height: 100%; display: flex; align-items: flex-end; justify-content: center; gap: 2px;
-            border-radius: 6px 6px 0 0; cursor: pointer; padding: 0 2px; }
-  .coluna:hover { background: #f3f3f3; }
-  .coluna.ativa { background: var(--selecao); }
-  .coluna i { display: block; width: 42%; max-width: 22px; border-radius: 4px 4px 0 0; }
-  .coluna .e { background: var(--entrou); }
-  .coluna .g { background: var(--gastou); }
-  .rotulos { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; margin-top: 6px; }
-  .rotulos div { text-align: center; font-size: 12px; color: var(--tinta-2); }
-  .rotulos .s { font-size: 11.5px; font-weight: 600; color: var(--tinta); font-variant-numeric: tabular-nums; }
-  .rotulos .s.neg { color: var(--falta); }
-
-  table { width: 100%; border-collapse: collapse; font-size: 14px; }
-  th { text-align: left; font-size: 12px; color: var(--tinta-2); font-weight: 600; padding: 6px 8px;
-       border-bottom: 1px solid var(--eixo); }
-  td { padding: 8px; border-bottom: 1px solid var(--linha); }
-  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .tag { font-size: 12px; padding: 1px 8px; border-radius: 999px; white-space: nowrap; }
-  .tag.ok { background: #e3f1ff; color: #0f4a96; }
-  .tag.parou { background: #efefef; color: #555; }
-  .tabela-rolagem { overflow-x: auto; }
-  ol.conclusoes { margin: 0; padding-left: 20px; }
-  ol.conclusoes li { margin: 6px 0; }
-  footer { font-size: 12.5px; color: var(--tinta-2); margin-top: 10px; }
-
-  @media (max-width: 860px) {
-    .kpis { grid-template-columns: repeat(2, 1fr); }
-    .duas { grid-template-columns: 1fr; }
-    .duas > .cartao { margin-bottom: 18px; }
-    .bloco-duas { margin-bottom: 0; }
+  /* barra do topo: volta ao portfólio e código */
+  .topo {
+    display: flex; justify-content: space-between; align-items: center; gap: 1rem;
+    max-width: var(--largura); margin: 0 auto; padding: 0.5rem var(--margem);
+    border-bottom: 1px solid var(--linha); font-size: var(--pequeno);
   }
-  @media (max-width: 520px) {
-    .pagina { padding: 18px 12px 32px; }
-    h1 { font-size: 23px; }
-    .kpi .valor { font-size: 21px; }
-    .cat { grid-template-columns: 1fr 88px; }
-    .cat .trilho { grid-column: 1 / 3; grid-row: 2; }
-    .cat .dif { grid-column: 1 / 3; }
-    .ano { height: 160px; gap: 2px; }
-    .rotulos { gap: 2px; }
-    .rotulos .s, .rotulos .a, .so-largo { display: none; }
+  .topo a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; text-decoration: none; color: var(--tinta); }
+  .topo a:hover { color: var(--cobalto); text-decoration: underline; }
+  .topo .marca::before { content: ""; width: 10px; height: 10px; margin-right: 0.55rem; background: var(--marca-texto); border: 1.5px solid var(--tinta); border-radius: 2px; }
+
+  main { max-width: var(--largura); margin: 0 auto; padding: 0 var(--margem) 3rem; }
+
+  /* abertura */
+  .abertura { padding: clamp(2rem, 1.2rem + 3vw, 4rem) 0 1.5rem; display: grid; gap: 1rem; }
+  .ficha { margin: 0; display: flex; flex-wrap: wrap; gap: 0.75rem 2rem; }
+  .ficha div { display: grid; }
+  .ficha dt { order: 2; font-size: var(--mini); color: var(--grafite); }
+  .ficha dd { margin: 0; font-size: 1.5rem; font-weight: 750; letter-spacing: -0.03em; line-height: 1.1; }
+  @media (min-width: 64rem) {
+    .abertura { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); column-gap: 3rem; }
+    .abertura > * { grid-column: 1; }
+    .ficha { display: grid; grid-template-columns: repeat(3, auto); justify-content: start; }
+    .abertura > .lado { grid-column: 2; grid-row: 2 / span 3; align-self: end; display: grid; gap: 1.25rem; }
+  }
+  .lado { display: grid; gap: 1rem; }
+  .cargo { margin: 0; font-weight: 600; color: var(--grafite); font-size: var(--pequeno); }
+  h1 { font-size: var(--titulo); max-width: 18ch; }
+  .resumo { font-size: clamp(1.0625rem, 1rem + 0.35vw, 1.25rem); max-width: 52ch; color: var(--tinta); margin: 0; text-wrap: pretty; }
+  .selo {
+    margin: 0; max-width: 62ch; font-size: var(--pequeno); color: var(--tinta);
+    padding: 0.6rem 0.85rem; border-left: 4px solid var(--marca-texto); background: var(--folha);
+  }
+  .selo strong { font-weight: 700; }
+
+  /* filtros: uma linha acima de tudo o que eles mudam */
+  .controles {
+    display: flex; flex-wrap: wrap; align-items: end; gap: 0.75rem 1.25rem;
+    padding: 0.75rem 0; margin-bottom: 1rem;
+    background: color-mix(in srgb, var(--papel) 92%, transparent);
+    border-bottom: 1px solid var(--linha);
+  }
+  @supports (backdrop-filter: blur(8px)) { .controles { backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); } }
+  .campo { display: grid; gap: 0.25rem; }
+  .campo > label, .campo > .rotulo { font-size: var(--mini); font-weight: 600; color: var(--grafite); }
+  .navmes { display: flex; gap: 0.25rem; }
+  select, input[type="search"], .botao {
+    font: inherit; font-size: 0.9375rem; color: var(--tinta); min-height: 44px;
+    background: var(--folha); border: 1px solid var(--linha-forte); border-radius: var(--raio);
+  }
+  select { padding: 0 2rem 0 0.75rem; cursor: pointer; appearance: none; max-width: 100%;
+    background-image: linear-gradient(45deg, transparent 50%, var(--tinta) 50%), linear-gradient(135deg, var(--tinta) 50%, transparent 50%);
+    background-position: right 0.95rem center, right 0.65rem center; background-size: 5px 5px; background-repeat: no-repeat; }
+  #mes { min-width: 11.5rem; }
+  #cat { min-width: 13rem; }
+  .botao {
+    display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem;
+    min-width: 44px; padding: 0 0.85rem; cursor: pointer; font-weight: 600;
+    transition-property: background-color, border-color, color, transform; transition-duration: var(--rapido); transition-timing-function: var(--saida);
+  }
+  .botao:hover:not(:disabled) { border-color: var(--tinta); }
+  .botao:active:not(:disabled) { transform: scale(0.97); }
+  .botao:disabled { opacity: 0.4; cursor: default; }
+  .botao.icone { padding: 0; font-size: 1.25rem; line-height: 1; }
+  .botao.texto { border-color: transparent; background: transparent; color: var(--cobalto); padding: 0 0.5rem; }
+  .botao.texto:hover { text-decoration: underline; border-color: transparent; }
+  .recorte { flex: 1 1 16rem; margin: 0; font-size: var(--pequeno); color: var(--grafite); min-height: 1.4em; align-self: center; }
+  .recorte strong { color: var(--tinta); }
+  .aviso-parcial { display: none; margin: 0 0 1rem; padding: 0.6rem 0.85rem; background: #FFF5D6; border: 1px solid #E9CF7A; border-radius: var(--raio); font-size: var(--pequeno); }
+  .aviso-parcial.ativo { display: block; }
+
+  /* indicadores do topo */
+  .kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; background: var(--linha); border: 1px solid var(--linha); border-radius: var(--raio); overflow: hidden; margin-bottom: 0.75rem; }
+  .kpi { background: var(--folha); padding: 1rem 1.1rem 1.1rem; display: grid; align-content: start; gap: 0.2rem; min-width: 0; }
+  .kpi-nome { font-size: var(--mini); font-weight: 600; color: var(--grafite); }
+  .kpi-valor { font-size: clamp(1.375rem, 1.1rem + 1vw, 1.875rem); font-weight: 750; letter-spacing: -0.03em; line-height: 1.1; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .kpi-ctx { font-size: var(--pequeno); color: var(--grafite); line-height: 1.4; text-wrap: pretty; }
+  .kpi-ctx b { color: var(--tinta); font-weight: 650; }
+  .kpi.destaque { grid-column: 1 / -1; padding-block: 1.25rem; }
+  /* nos números grandes os algarismos proporcionais leem melhor; nas tabelas e eixos ficam os tabulares */
+  .kpi-valor { font-variant-numeric: normal; }
+  .kpi.destaque .kpi-valor { font-size: clamp(2rem, 1.4rem + 2.4vw, 3rem); white-space: nowrap; overflow-wrap: normal; letter-spacing: -0.045em; justify-self: start; padding: 0 0.08em;
+    background: linear-gradient(transparent 60%, var(--marca-texto) 60%, var(--marca-texto) 92%, transparent 92%); }
+  .kpi.destaque .kpi-valor.neg { background: linear-gradient(transparent 60%, #F6D3CF 60%, #F6D3CF 92%, transparent 92%); }
+  .nota-kpi { margin: 0 0 2.5rem; font-size: var(--mini); color: var(--grafite); max-width: 70ch; }
+
+  /* cada achado: pergunta e resposta ao lado do gráfico que prova */
+  .achado { display: grid; gap: 1.25rem 2.5rem; padding: 2.5rem 0; border-top: 1px solid var(--linha); }
+  .achado-cabeca { align-self: start; }
+  .pergunta-num { margin: 0 0 0.5rem; font-size: var(--mini); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--grafite); }
+  .achado h2 { font-size: var(--h2); margin-bottom: 0.75rem; }
+  .resposta { font-size: 1.0625rem; line-height: 1.45; max-width: 40ch; text-wrap: pretty; margin-bottom: 0.75rem; }
+  .resposta-recorte { font-size: var(--pequeno); color: var(--grafite); max-width: 42ch; margin: 0; }
+  .resposta-recorte:empty { display: none; }
+  .resposta-recorte b { color: var(--tinta); }
+  .painel { background: var(--folha); border: 1px solid var(--linha); border-radius: var(--raio); padding: 1rem; min-width: 0; }
+  .painel-topo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; margin-bottom: 0.75rem; }
+  .painel-titulo { font-size: 1rem; font-weight: 700; margin: 0; letter-spacing: -0.01em; }
+  .legenda { display: flex; flex-wrap: wrap; gap: 0.35rem 1rem; font-size: var(--mini); color: var(--grafite); margin: 0; padding: 0; list-style: none; }
+  .legenda li { display: inline-flex; align-items: center; gap: 0.4rem; }
+  .chave { width: 12px; height: 10px; border-radius: 2px; background: var(--barra); display: inline-block; }
+  .chave.falta { background: var(--falta); }
+  .chave.traco { width: 2px; height: 14px; border-radius: 1px; background: var(--tinta); }
+  .chave.linha { width: 14px; height: 2px; background: var(--tinta); }
+  .imagem-reserva { width: 100%; height: auto; display: block; border-radius: 4px; outline: 1px solid rgba(0,0,0,.08); outline-offset: -1px; background: #fff; }
+
+  /* barras de categoria (cada linha é um botão que filtra) */
+  .cats { display: grid; gap: 2px; }
+  .cat-linha {
+    display: grid; grid-template-columns: minmax(7.5rem, 11rem) minmax(0, 1fr) 6.5rem; align-items: center; gap: 0.25rem 0.75rem;
+    width: 100%; padding: 0.4rem 0.5rem; margin: 0; min-height: 44px; text-align: left;
+    font: inherit; color: var(--tinta); background: transparent; border: 0; border-radius: 4px; cursor: pointer;
+    transition: background-color var(--rapido) var(--saida), opacity var(--rapido) var(--saida);
+  }
+  .cat-linha:hover { background: var(--papel-2); }
+  .cat-nome { font-size: 0.9375rem; font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cat-valor { text-align: right; font-weight: 650; font-variant-numeric: tabular-nums; font-size: 0.9375rem; white-space: nowrap; }
+  .cat-valor small { display: block; font-weight: 450; color: var(--grafite); font-size: var(--mini); }
+  .trilho { position: relative; height: 22px; }
+  .trilho .barra { position: absolute; inset: 4px auto 4px 0; width: 100%; border-radius: 0 3px 3px 0; background: var(--barra);
+    transform-origin: left center; transition: transform 320ms var(--saida), background-color var(--rapido); }
+  .trilho .media { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--tinta); border-radius: 1px; }
+  .cat-linha.sem .barra { background: repeating-linear-gradient(135deg, var(--barra) 0 3px, #8E97A8 3px 6px); }
+  .cats.com-escolha .cat-linha { color: var(--grafite); }
+  .cats.com-escolha .cat-linha .barra { background: #858E9F; }
+  .cats.com-escolha .cat-linha[aria-pressed="true"] { color: var(--tinta); background: var(--cobalto-claro); }
+  .cat-linha[aria-pressed="true"] .barra { background: var(--cobalto); }
+  .dica-uso { margin: 0.75rem 0 0; font-size: var(--mini); color: var(--grafite); }
+
+  /* gráfico mês a mês (barras em HTML: cada mês é um botão) */
+  .grafico { position: relative; display: grid; grid-template-columns: 4.25rem minmax(0, 1fr); }
+  .eixo-y { position: relative; height: 15rem; }
+  .eixo-y span { position: absolute; right: 0.5rem; transform: translateY(-50%); font-size: 0.75rem; color: var(--grafite); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .area { position: relative; height: 15rem; }
+  .grade { position: absolute; left: 0; right: 0; height: 1px; background: var(--linha); }
+  .grade.zero { background: var(--linha-forte); }
+  .linha-media { position: absolute; left: 0; right: 0; height: 0; border-top: 2px solid var(--tinta); z-index: 2; pointer-events: none; }
+  .linha-media span { position: absolute; right: 0; bottom: 3px; font-size: 0.75rem; font-weight: 600; background: var(--folha); padding: 0 0.25rem; font-variant-numeric: tabular-nums; }
+  .colunas { position: absolute; inset: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+  .coluna { position: relative; margin: 0; padding: 0; border: 0; background: transparent; cursor: pointer; border-radius: 4px 4px 0 0; font: inherit; color: inherit; }
+  .coluna:hover, .coluna:focus-visible { background: rgba(24, 32, 45, 0.05); }
+  .coluna[aria-pressed="true"] { background: var(--cobalto-claro); }
+  .coluna .b { position: absolute; left: 22%; right: 22%; max-width: 2.5rem; margin: 0 auto; background: var(--barra); transition: background-color var(--rapido); }
+  .coluna .b.pos { border-radius: 3px 3px 0 0; }
+  .coluna .b.negativo { background: var(--falta); border-radius: 0 0 3px 3px; }
+  .coluna[aria-pressed="true"] .b:not(.negativo) { background: var(--cobalto); }
+  .coluna .v { position: absolute; left: -50%; right: -50%; text-align: center; font-size: 0.75rem; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; }
+  .eixo-x { grid-column: 2; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); padding-top: 0.35rem; }
+  .eixo-x span { text-align: center; font-size: 0.75rem; color: var(--grafite); line-height: 1.25; }
+  .eixo-x span b { display: block; font-weight: 450; font-size: 0.6875rem; min-height: 1.25em; }
+  .eixo-x span.ativo { color: var(--cobalto); font-weight: 700; }
+  .dica {
+    position: absolute; z-index: 5; pointer-events: none; min-width: 11rem; padding: 0.6rem 0.75rem;
+    background: var(--tinta); color: var(--papel); border-radius: var(--raio); font-size: var(--pequeno); line-height: 1.35;
+    box-shadow: 0 8px 24px rgba(24, 32, 45, 0.22); opacity: 0; transform: translateY(4px);
+    transition: opacity 120ms var(--saida), transform 120ms var(--saida);
+  }
+  .dica.visivel { opacity: 1; transform: none; }
+  .dica strong { display: block; margin-bottom: 0.25rem; }
+  .dica .l { display: flex; justify-content: space-between; gap: 1rem; font-variant-numeric: tabular-nums; }
+  .dica .l span:first-child { color: #C9CFDA; }
+  .dica .l b { font-weight: 650; }
+  details.tabela-alt { margin-top: 0.75rem; font-size: var(--pequeno); }
+  details.tabela-alt summary { cursor: pointer; color: var(--cobalto); font-weight: 600; min-height: 44px; display: flex; align-items: center; width: max-content; max-width: 100%; }
+
+  /* tabelas: ordenáveis, cabeçalho fixo, números à direita, rolagem própria no celular */
+  .ferramentas { display: flex; flex-wrap: wrap; align-items: end; gap: 0.75rem 1rem; margin-bottom: 0.75rem; }
+  .ferramentas .campo { flex: 1 1 14rem; }
+  .ferramentas .campo.justo { flex: 0 0 auto; }
+  input[type="search"] { width: 100%; padding: 0 0.75rem; }
+  .marcar { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 44px; font-size: var(--pequeno); cursor: pointer; }
+  .marcar input { width: 1.125rem; height: 1.125rem; accent-color: var(--cobalto); margin: 0; }
+  .alternar { display: inline-flex; border: 1px solid var(--linha-forte); border-radius: 999px; padding: 3px; background: var(--folha); }
+  .alternar label { position: relative; display: inline-flex; align-items: center; min-height: 38px; padding: 0 0.9rem; border-radius: 999px; font-size: var(--pequeno); font-weight: 600; cursor: pointer; transition: background-color var(--rapido), color var(--rapido); }
+  .alternar input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+  .alternar label:has(input:checked) { background: var(--tinta); color: var(--papel); }
+  .alternar label:has(input:focus-visible) { outline: 3px solid var(--cobalto); outline-offset: 2px; }
+  .contagem { margin: 0 0 0.5rem; font-size: var(--pequeno); color: var(--grafite); }
+  .contagem b { color: var(--tinta); font-variant-numeric: tabular-nums; }
+  .rolagem { max-height: 26rem; overflow: auto; border: 1px solid var(--linha); border-radius: 4px; background: #FBFBF9; overscroll-behavior: contain; }
+  .rolagem.curta { max-height: none; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.9375rem; }
+  caption { text-align: left; }
+  thead th { position: sticky; top: 0; z-index: 1; background: var(--papel-2); text-align: left; font-size: var(--mini); font-weight: 650; color: var(--grafite); padding: 0; border-bottom: 1px solid var(--linha-forte); white-space: nowrap; }
+  th.n, td.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  th > span, th > button { display: flex; align-items: center; gap: 0.3rem; width: 100%; min-height: 44px; padding: 0 0.75rem; }
+  th.n > span, th.n > button { justify-content: flex-end; }
+  th > button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; text-align: inherit; }
+  th > button:hover { color: var(--tinta); }
+  th > button::after { content: ""; width: 0.6em; text-align: center; }
+  th[aria-sort="ascending"] > button::after { content: "\2191"; }
+  th[aria-sort="descending"] > button::after { content: "\2193"; }
+  th[aria-sort] > button { color: var(--tinta); }
+  td { padding: 0.55rem 0.75rem; border-bottom: 1px solid var(--linha); vertical-align: baseline; }
+  td.desc { min-width: 12rem; overflow-wrap: break-word; }
+  td.data { color: var(--grafite); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  td.cat { color: var(--grafite); white-space: nowrap; }
+  tbody tr:hover { background: rgba(24, 32, 45, 0.035); }
+  tbody tr.apagada td { color: var(--grafite); }
+  tbody tr.apagada td.desc { text-decoration: line-through; text-decoration-color: var(--linha-forte); }
+  tfoot td { font-weight: 700; border-bottom: 0; background: var(--papel-2); position: sticky; bottom: 0; }
+  .tag { display: inline-block; font-size: var(--mini); font-weight: 600; padding: 0.05rem 0.55rem; border-radius: 999px; white-space: nowrap; }
+  .tag.ok { background: var(--cobalto-claro); color: var(--cobalto-escuro); }
+  .tag.parou { background: var(--papel-2); color: var(--grafite); }
+  .tag.fixo { background: transparent; border: 1px solid var(--linha-forte); color: var(--grafite); margin-left: 0.4rem; }
+  .vazio td { text-align: center; color: var(--grafite); padding: 1.5rem 0.75rem; }
+  .cat-movel { display: none; font-size: var(--mini); color: var(--grafite); }
+  .ver { font: inherit; font-size: var(--pequeno); font-weight: 600; color: var(--cobalto); background: none; border: 0; padding: 0 0.5rem; min-height: 44px; min-width: 44px; cursor: pointer; white-space: nowrap; }
+  .ver:hover { text-decoration: underline; }
+
+  /* período inteiro e método */
+  ol.conclusoes { margin: 0; padding-left: 1.4rem; max-width: 70ch; display: grid; gap: 0.75rem; }
+  ol.conclusoes li { padding-left: 0.25rem; text-wrap: pretty; }
+  ol.conclusoes li::marker { font-weight: 700; color: var(--grafite); }
+  .metodo { margin: 0; display: grid; }
+  .metodo > div { display: grid; gap: 0.15rem 2rem; padding: 0.85rem 0; border-top: 1px solid var(--linha); }
+  .metodo > div:last-child { border-bottom: 1px solid var(--linha); }
+  .metodo dt { font-weight: 700; }
+  .metodo dd { margin: 0; color: var(--tinta); max-width: 68ch; text-wrap: pretty; }
+  .metodo ul { margin: 0.25rem 0 0; padding-left: 1.1rem; }
+  .metodo li { margin: 0.2rem 0; }
+  .acoes { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1.25rem; }
+  .botao-link { display: inline-flex; align-items: center; min-height: 48px; padding: 0 1.15rem; border-radius: 999px; border: 1.5px solid var(--tinta); color: var(--tinta); font-weight: 600; font-size: var(--pequeno); text-decoration: none;
+    transition: background-color var(--rapido) var(--saida), color var(--rapido) var(--saida), transform var(--rapido) var(--saida); }
+  .botao-link:hover { background: var(--tinta); color: var(--papel); text-decoration: none; }
+  .botao-link:active { transform: scale(0.97); }
+  .botao-link.principal { background: var(--cobalto); border-color: var(--cobalto); color: #fff; }
+  .botao-link.principal:hover { background: var(--cobalto-escuro); border-color: var(--cobalto-escuro); color: #fff; }
+  footer { max-width: var(--largura); margin: 0 auto; padding: 1.25rem var(--margem) 2.5rem; border-top: 1px solid var(--linha); color: var(--grafite); font-size: var(--pequeno); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem 1.5rem; }
+  footer p { margin: 0; }
+
+  @media (max-width: 34rem) {
+    .cat-linha { grid-template-columns: minmax(0, 1fr) auto; }
+    .cat-linha .trilho { grid-column: 1 / -1; grid-row: 2; height: 16px; }
+    .grafico { grid-template-columns: 3.25rem minmax(0, 1fr); }
+    .eixo-y span { font-size: 0.6875rem; right: 0.35rem; }
+    .coluna .v { display: none; }
+    .coluna .v.sempre { display: block; font-size: 0.6875rem; }
+    .navmes { width: 100%; }
+    .navmes select { flex: 1; min-width: 0; }
+    .controles .campo { flex: 1 1 100%; }
+    #cat, #mes { min-width: 0; width: 100%; }
+    .painel { padding: 0.75rem; }
+    .col-cat, .col-sit { display: none; }
+    td.data { font-size: var(--mini); }
+    .cat-movel { display: block; }
+    td.desc { min-width: 0; }
+    td { padding: 0.5rem; }
+    th > span, th > button { padding: 0 0.5rem; }
+    .eixo-x span.pri b { visibility: hidden; }
+    .kpi:last-child { grid-column: 1 / -1; }
+  }
+  @media (min-width: 48rem) {
+    .kpis { grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(0, 1fr)); }
+    .kpi.destaque { grid-column: auto; }
+    .controles { position: sticky; top: 0; z-index: 10; }
+    .metodo > div { grid-template-columns: 11rem 1fr; }
+  }
+  @media (min-width: 64rem) {
+    .achado { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); }
+    .achado-cabeca { position: sticky; top: 6.5rem; }
+    .achado.largo { grid-template-columns: 1fr; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition-duration: 1ms !important; animation-duration: 1ms !important; }
+  }
+  @media print {
+    .controles, .topo, .pular, .ver { display: none !important; }
+    .rolagem { max-height: none; overflow: visible; }
+    body { background: #fff; }
   }
 </style>
 </head>
 <body>
-<div class="pagina">
-  <header>
-    <div>
-      <div class="marca">Gastos por categoria</div>
-      <h1 id="titulo">Resumo do mês</h1>
-      <p class="sub">Extrato de $periodo <span class="selo" id="selo">$titulo</span></p>
-    </div>
-    <div class="navmes" aria-label="Escolher mês">
-      <button id="ant" type="button" aria-label="Mês anterior">&#8249;</button>
-      <select id="mes" aria-label="Mês"></select>
-      <button id="prox" type="button" aria-label="Próximo mês">&#8250;</button>
+<a class="pular" href="#conteudo">Pular para o conteúdo</a>
+<nav class="topo" aria-label="Links do projeto">
+  <a class="marca" href="https://carvalhoo3.github.io/">Luan Carvalho · portfólio</a>
+  <a href="https://github.com/CarvalhoO3/gastos-por-categoria">Código no GitHub</a>
+</nav>
+
+<main id="conteudo">
+  <header class="abertura">
+    <p class="cargo">Projeto de análise de dados · SQL, Python e painel</p>
+    <h1>Para onde vai o dinheiro do mês</h1>
+    <p class="resumo">O extrato do banco, de $periodo, separado por categoria com SQL. Escolha um mês ou uma categoria e todos os números da página mudam junto.</p>
+    <div class="lado">
+      <dl class="ficha">
+        <div><dt>lançamentos no extrato</dt><dd>$lancamentos</dd></div>
+        <div><dt>meses, de $periodo</dt><dd>$meses</dd></div>
+        <div><dt>consultas SQL comentadas</dt><dd>$n_consultas</dd></div>
+      </dl>
+      <p class="selo"><strong>$titulo.</strong> $selo</p>
     </div>
   </header>
 
-  <div class="aviso" id="aviso">O extrato cobre só uma parte deste mês. Os totais estão incompletos.</div>
-
-  <section class="kpis">
-    <div class="kpi"><div class="nome"><span class="ponto" style="background:var(--entrou)"></span>Entrou</div>
-      <div class="valor" id="k-entrou"></div><div class="extra" id="k-entrou-x"></div></div>
-    <div class="kpi"><div class="nome"><span class="ponto" style="background:var(--gastou)"></span>Gastou</div>
-      <div class="valor" id="k-gastou"></div><div class="extra" id="k-gastou-x"></div></div>
-    <div class="kpi"><div class="nome">Sobrou</div>
-      <div class="valor" id="k-sobrou"></div><div class="extra" id="k-sobrou-x"></div></div>
-    <div class="kpi"><div class="nome">Guardado / fora das contas</div>
-      <div class="valor" id="k-fora"></div><div class="extra">categoria "Ignorar"</div></div>
-  </section>
-
-  <div class="duas bloco-duas">
-    <section class="cartao">
-      <h2>Gastos por categoria no mês</h2>
-      <div class="legenda">
-        <span><span class="ponto" style="background:var(--gastou)"></span>este mês</span>
-        <span><span class="traco"></span>média mensal do período</span>
+  <div class="controles so-js" role="group" aria-label="Filtros do painel">
+    <div class="campo">
+      <label for="mes">Mês</label>
+      <div class="navmes">
+        <button class="botao icone" id="ant" type="button" aria-label="Mês anterior">&#8249;</button>
+        <select id="mes"></select>
+        <button class="botao icone" id="prox" type="button" aria-label="Próximo mês">&#8250;</button>
       </div>
-      <div id="categorias"></div>
-    </section>
-    <section class="cartao">
-      <h2>Maiores gastos do mês</h2>
-      <p class="nota">Os 8 maiores, fora os gastos fixos (que estão na tabela mais abaixo).</p>
-      <ul class="lista" id="maiores"></ul>
-      <h2 style="margin-top:18px">Sem categoria no mês</h2>
-      <p class="nota">Para classificar, crie uma regra em <code>categorias.csv</code> e rode de novo.</p>
-      <ul class="lista" id="semcat"></ul>
-    </section>
+    </div>
+    <div class="campo">
+      <label for="cat">Categoria</label>
+      <select id="cat"></select>
+    </div>
+    <button class="botao texto" id="limpar" type="button" hidden>Limpar filtros</button>
+    <p class="recorte" id="recorte" aria-live="polite"></p>
   </div>
 
-  <section class="cartao">
-    <h2>Mês a mês</h2>
-    <div class="legenda">
-      <span><span class="ponto" style="background:var(--entrou)"></span>entrou</span>
-      <span><span class="ponto" style="background:var(--gastou)"></span>gastou</span>
-      <span><span class="so-largo">número embaixo = quanto sobrou. </span>Clique num mês para abrir.</span>
+  <p class="aviso-parcial" id="aviso-parcial">O extrato cobre só uma parte deste mês, então os totais dele estão incompletos.</p>
+
+  <section aria-labelledby="t-kpis">
+    <h2 class="sr" id="t-kpis">Resumo do período escolhido</h2>
+    <div class="kpis">
+      <div class="kpi destaque">
+        <span class="kpi-nome" id="k-sobrou-nome">Sobrou no período</span>
+        <span class="kpi-valor$sobrou_classe" id="k-sobrou">$sobrou</span>
+        <span class="kpi-ctx" id="k-sobrou-ctx">$sobrou_ctx</span>
+      </div>
+      <div class="kpi">
+        <span class="kpi-nome">Entrou</span>
+        <span class="kpi-valor" id="k-entrou">$entradas</span>
+        <span class="kpi-ctx" id="k-entrou-ctx">salário, Pix e outras entradas em $meses meses</span>
+      </div>
+      <div class="kpi">
+        <span class="kpi-nome">Gastou</span>
+        <span class="kpi-valor" id="k-gastou">$gastos</span>
+        <span class="kpi-ctx" id="k-gastou-ctx">média de <b>$gasto_medio_mes</b> por mês</span>
+      </div>
+      <div class="kpi">
+        <span class="kpi-nome">Cobranças fixas</span>
+        <span class="kpi-valor" id="k-fixos">$recorrentes_mes</span>
+        <span class="kpi-ctx" id="k-fixos-ctx">por mês, em $recorrentes_ativas cobranças ativas ($recorrentes_12m em 12 meses)</span>
+      </div>
     </div>
-    <div class="ano" id="ano"></div>
-    <div class="rotulos" id="ano-rotulos"></div>
+    <p class="nota-kpi">Sobrou = entradas menos gastos. O que está marcado como "Ignorar" (aplicação, transferência entre contas suas) não conta como gasto nem como entrada.</p>
   </section>
 
-  <section class="cartao">
-    <h2>Gastos que se repetem todo mês</h2>
-    <p class="nota">Mesma descrição e mesmo valor, uma vez por mês, por 3 meses seguidos ou mais. Assinaturas e contas fixas aparecem aqui.</p>
-    <div class="tabela-rolagem"><table>
-      <thead><tr><th>Descrição</th><th>Categoria</th><th class="n">Por mês</th><th class="n">Em 12 meses</th><th>Situação</th></tr></thead>
-      <tbody id="recorrentes"></tbody>
-    </table></div>
+  <section class="achado" id="categorias" aria-labelledby="t-cat">
+    <div class="achado-cabeca">
+      <p class="pergunta-num">Pergunta 1</p>
+      <h2 id="t-cat">Para onde vai o dinheiro?</h2>
+      <p class="resposta">$r_categorias</p>
+      <p class="resposta-recorte so-js" id="r-cat-recorte"></p>
+    </div>
+    <div class="painel">
+      <div class="painel-topo">
+        <h3 class="painel-titulo" id="cat-titulo">Gasto médio por mês em cada categoria</h3>
+        <ul class="legenda so-js" id="cat-legenda" aria-hidden="true">
+          <li><span class="chave"></span><span id="cat-leg-barra">média por mês</span></li>
+          <li id="cat-leg-media" hidden><span class="chave traco"></span>média do período</li>
+        </ul>
+      </div>
+      <div class="cats so-js" id="cats"></div>
+      <p class="dica-uso so-js">Toque numa categoria para filtrar a página inteira por ela.</p>
+      <img class="imagem-reserva sem-js" src="graficos/gastos_por_categoria.png" alt="Gasto médio por mês em cada categoria, da maior para a menor" width="1350" height="900" loading="lazy">
+    </div>
   </section>
 
-  <section class="cartao">
-    <h2>O período inteiro</h2>
-    <ol class="conclusoes" id="conclusoes"></ol>
+  <section class="achado" id="meses" aria-labelledby="t-meses">
+    <div class="achado-cabeca">
+      <p class="pergunta-num">Pergunta 2</p>
+      <h2 id="t-meses">Em que meses saiu mais do que entrou?</h2>
+      <p class="resposta">$r_meses</p>
+      <p class="resposta-recorte so-js" id="r-meses-recorte"></p>
+    </div>
+    <div class="painel">
+      <div class="painel-topo">
+        <h3 class="painel-titulo" id="meses-titulo">Quanto sobrou em cada mês</h3>
+        <ul class="legenda so-js" id="meses-legenda" aria-hidden="true"></ul>
+      </div>
+      <div class="so-js">
+        <div class="grafico" id="grafico-meses">
+          <div class="eixo-y" id="eixo-y" aria-hidden="true"></div>
+          <div class="area" id="area"></div>
+          <div class="eixo-x" id="eixo-x" aria-hidden="true"></div>
+          <div class="dica" id="dica" aria-hidden="true"></div>
+        </div>
+        <p class="dica-uso">Passe o mouse ou o foco num mês para ver os valores. Clique para abrir o mês.</p>
+        <details class="tabela-alt">
+          <summary>Ver os números em tabela</summary>
+          <div class="rolagem curta">
+            <table>
+              <caption class="sr">Entradas, gastos e quanto sobrou em cada mês</caption>
+              <thead><tr><th scope="col"><span>Mês</span></th><th scope="col" class="n"><span>Entrou</span></th><th scope="col" class="n"><span>Gastou</span></th><th scope="col" class="n"><span>Sobrou</span></th><th scope="col" class="n" id="th-cat-mes"><span>Na categoria</span></th></tr></thead>
+              <tbody id="tabela-meses"></tbody>
+            </table>
+          </div>
+        </details>
+      </div>
+      <img class="imagem-reserva sem-js" src="graficos/sobrou_por_mes.png" alt="Quanto sobrou em cada mês, com os meses negativos em vermelho" width="1650" height="570" loading="lazy">
+      <img class="imagem-reserva sem-js" style="margin-top:1rem" src="graficos/entradas_e_gastos.png" alt="Quanto entrou e quanto foi gasto em cada mês" width="1650" height="630" loading="lazy">
+    </div>
   </section>
 
-  <footer id="rodape">Gerado por analise.py com SQL (SQLite) e Python (pandas).</footer>
-</div>
+  <section class="achado" id="lancamentos" aria-labelledby="t-lanc">
+    <div class="achado-cabeca">
+      <p class="pergunta-num">Pergunta 3</p>
+      <h2 id="t-lanc">Quais foram os maiores gastos?</h2>
+      <p class="resposta">$r_maiores</p>
+      <p class="resposta-recorte">A lista segue o mês e a categoria escolhidos lá em cima. Dá para buscar pelo nome e ordenar clicando no título da coluna.</p>
+    </div>
+    <div class="painel so-js">
+      <div class="ferramentas">
+        <div class="campo">
+          <label for="busca">Buscar na descrição</label>
+          <input type="search" id="busca" placeholder="Ex.: posto, mercado, pix" autocomplete="off" spellcheck="false">
+        </div>
+        <label class="marcar"><input type="checkbox" id="esconder-fixos" checked> Esconder as contas fixas</label>
+      </div>
+      <p class="contagem" id="lanc-contagem" aria-live="polite"></p>
+      <div class="rolagem" tabindex="0" role="region" aria-labelledby="t-lanc">
+        <table>
+          <caption class="sr">Gastos do recorte escolhido</caption>
+          <thead><tr>
+            <th scope="col" data-col="0"><button type="button">Data</button></th>
+            <th scope="col" data-col="1"><button type="button">Descrição</button></th>
+            <th scope="col" class="col-cat" data-col="2"><button type="button">Categoria</button></th>
+            <th scope="col" class="n" data-col="3" aria-sort="descending"><button type="button">Valor</button></th>
+          </tr></thead>
+          <tbody id="tabela-lanc"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="achado" id="fixos" aria-labelledby="t-fixos">
+    <div class="achado-cabeca">
+      <p class="pergunta-num">Pergunta 4</p>
+      <h2 id="t-fixos">Quanto custam as cobranças fixas?</h2>
+      <p class="resposta">$r_fixos</p>
+      <p class="resposta-recorte">Fixo aqui é a mesma descrição com o mesmo valor, uma vez por mês, por 3 meses seguidos ou mais. Luz e água, que mudam um pouco todo mês, não entram.</p>
+    </div>
+    <div class="painel">
+      <div class="ferramentas so-js">
+        <div class="campo justo">
+          <span class="rotulo" id="rot-modo">Mostrar o valor</span>
+          <div class="alternar" role="radiogroup" aria-labelledby="rot-modo">
+            <label><input type="radio" name="modo-fixos" value="mes" checked>por mês</label>
+            <label><input type="radio" name="modo-fixos" value="ano">em 12 meses</label>
+          </div>
+        </div>
+        <label class="marcar"><input type="checkbox" id="mostrar-paradas"> Mostrar as que pararam</label>
+      </div>
+      <div class="rolagem curta so-js">
+        <table>
+          <caption class="sr">Cobranças fixas</caption>
+          <thead><tr>
+            <th scope="col" data-col="descricao"><button type="button">Descrição</button></th>
+            <th scope="col" class="col-cat" data-col="categoria"><button type="button">Categoria</button></th>
+            <th scope="col" class="n" data-col="valor" aria-sort="descending"><button type="button" id="th-fixo-valor">Por mês</button></th>
+            <th scope="col" class="col-sit" data-col="situacao"><span>Situação</span></th>
+          </tr></thead>
+          <tbody id="tabela-fixos"></tbody>
+          <tfoot><tr><td id="fixos-total-rotulo">Total das ativas</td><td class="col-cat"></td><td class="n" id="fixos-total"></td><td class="col-sit"></td></tr></tfoot>
+        </table>
+      </div>
+      <img class="imagem-reserva sem-js" src="graficos/recorrentes.png" alt="Gastos que se repetem todo mês com o mesmo valor, ainda ativos" width="1350" height="780" loading="lazy">
+    </div>
+  </section>
+
+  <section class="achado" id="sem-categoria" aria-labelledby="t-sem">
+    <div class="achado-cabeca">
+      <p class="pergunta-num">Pergunta 5</p>
+      <h2 id="t-sem">O que ficou sem categoria?</h2>
+      <p class="resposta">$r_sem</p>
+      <p class="resposta-recorte">Essa é a lista para revisar. Para classificar, crie uma regra em <code>categorias.csv</code> (palavra-chave e categoria) e rode o <code>analise.py</code> de novo.</p>
+    </div>
+    <div class="painel">
+      <div class="rolagem curta">
+        <table>
+          <caption class="sr">Descrições sem categoria no período inteiro</caption>
+          <thead><tr>
+            <th scope="col"><span>Descrição</span></th>
+            <th scope="col" class="n"><span>Vezes</span></th>
+            <th scope="col" class="n"><span>Total</span></th>
+            <th scope="col" class="so-js"><span class="sr">Ação</span></th>
+          </tr></thead>
+          <tbody id="tabela-sem">
+$sem_html
+          </tbody>
+        </table>
+      </div>
+      <p class="dica-uso so-js">"Ver" abre esses lançamentos na lista da pergunta 3.</p>
+    </div>
+  </section>
+
+  <section class="achado" id="periodo" aria-labelledby="t-periodo">
+    <div class="achado-cabeca">
+      <p class="pergunta-num">Resumo</p>
+      <h2 id="t-periodo">O período inteiro em cinco frases</h2>
+      <p class="resposta">$r_saldo</p>
+    </div>
+    <div>
+      <ol class="conclusoes">
+$conclusoes_html
+      </ol>
+    </div>
+  </section>
+
+  <section class="achado" id="como" aria-labelledby="t-como">
+    <div class="achado-cabeca">
+      <p class="pergunta-num">Método</p>
+      <h2 id="t-como">Como foi feito</h2>
+    </div>
+    <div>
+      <dl class="metodo">
+        <div><dt>Dados</dt><dd>$fonte</dd></div>
+        <div><dt>Categorias</dt><dd>Um <code>JOIN</code> com <code>LIKE</code> no SQLite liga cada lançamento às regras de <code>categorias.csv</code>. Descrição e palavra-chave passam para maiúsculas e sem acento antes, e se mais de uma regra servir fica a palavra-chave mais longa (<code>ROW_NUMBER()</code>).</dd></div>
+        <div><dt>Consultas</dt><dd>Seis consultas SQL comentadas respondem às perguntas. O <code>analise.py</code> roda tudo, salva os resultados em CSV, faz os gráficos e gera esta página com os dados embutidos.</dd></div>
+        <div><dt>Cuidados</dt><dd><ul>
+          <li>Valor negativo é saída e positivo é entrada.</li>
+          <li>A média de cada categoria divide pelos 12 meses, contando os meses em que ela não apareceu.</li>
+          <li>Os maiores gastos deixam de fora o que se repete com o mesmo valor em 3 meses ou mais, senão o aluguel ocuparia a lista inteira.</li>
+          <li>Os números que mudam com os filtros são somas dos mesmos dados, feitas no navegador.</li>
+        </ul></dd></div>
+        <div><dt>Privacidade</dt><dd>O extrato real fica na pasta <code>extratos/</code>, que o Git ignora. Nada é enviado para a internet: o painel é um arquivo só, aberto no navegador.</dd></div>
+      </dl>
+      <div class="acoes">
+        <a class="botao-link principal" href="https://github.com/CarvalhoO3/gastos-por-categoria">Ver o código no GitHub</a>
+        <a class="botao-link" href="https://github.com/CarvalhoO3/gastos-por-categoria/tree/master/sql">Ver as consultas SQL</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <p>Luan Carvalho · <a href="https://carvalhoo3.github.io/">portfólio</a> · <a href="https://github.com/CarvalhoO3/gastos-por-categoria">código</a></p>
+  <p>Gerado pelo analise.py com SQL (SQLite) e Python (pandas).</p>
+</footer>
 
 <script id="dados" type="application/json">$dados</script>
 <script>
 (function () {
+  "use strict";
   var D = JSON.parse(document.getElementById("dados").textContent);
-  var meses = D.meses;
+  var M = D.meses, T = D.texto;
+  var NOMES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
   var fmt = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
   var fmt0 = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
+  var pct1 = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1, minimumFractionDigits: 1 });
+  var pct0 = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 0 });
+  function byId(id) { return document.getElementById(id); }
   function el(tag, cls, texto) {
     var e = document.createElement(tag);
     if (cls) e.className = cls;
     if (texto !== undefined) e.textContent = texto;
     return e;
   }
-  function diaMes(iso) { return iso.slice(8, 10) + "/" + iso.slice(5, 7); }
-  function limpa(id) { var e = document.getElementById(id); e.textContent = ""; return e; }
-  function nomeMesLongo(m) {
-    var nomes = ["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
-    return nomes[parseInt(m.slice(5, 7), 10) - 1] + " de " + m.slice(0, 4);
+  function limpa(id) { var e = byId(id); e.textContent = ""; return e; }
+  function soma(lista) { return lista.reduce(function (s, v) { return s + v; }, 0); }
+  function mesLongo(m) { return NOMES[parseInt(m.slice(5, 7), 10) - 1] + " de " + m.slice(0, 4); }
+  function dataCurta(iso) { return iso.slice(8, 10) + "/" + iso.slice(5, 7) + "/" + iso.slice(2, 4); }
+  function semAcento(s) { return s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase(); }
+  function negrito(pai, texto) { pai.appendChild(el("b", "", texto)); }
+  function texto(pai, t) { pai.appendChild(document.createTextNode(t)); }
+
+  var mediaGasto = soma(M.map(function (m) { return m.gastos; })) / M.length;
+  var mediaEntrou = soma(M.map(function (m) { return m.entradas; })) / M.length;
+  var mediaCat = {};
+  D.categorias.forEach(function (c) { mediaCat[c.categoria] = c.media_mensal; });
+  var ultimoMes = M[M.length - 1].mes;
+
+  var estado = { mes: -1, cat: "", busca: "", esconderFixos: true, ordemLanc: { col: 3, dir: -1 },
+                 modoFixos: "mes", paradas: false, ordemFixos: { col: "valor", dir: -1 } };
+
+  // ---------- estado na URL (#mes=2026-07&cat=Mercado), para dar para compartilhar um recorte ----------
+  function lerEndereco() {
+    var p = new URLSearchParams(location.hash.slice(1));
+    var m = p.get("mes"), c = p.get("cat");
+    estado.mes = -1;
+    M.forEach(function (x, i) { if (x.mes === m) estado.mes = i; });
+    estado.cat = (c && mediaCat.hasOwnProperty(c)) ? c : "";
+  }
+  function gravarEndereco() {
+    var p = new URLSearchParams();
+    if (estado.mes >= 0) p.set("mes", M[estado.mes].mes);
+    if (estado.cat) p.set("cat", estado.cat);
+    var h = p.toString();
+    history.replaceState(null, "", h ? "#" + h : location.pathname + location.search);
   }
 
-  if (!D.exemplo) document.getElementById("selo").style.background = "#e3f1ff";
-  if (D.exemplo) document.getElementById("rodape").textContent =
-    "Dados fictícios, gerados por gerar_exemplo.py. Nenhum lançamento é de uma pessoa real. Gerado por analise.py com SQL (SQLite) e Python (pandas).";
+  // ---------- controles ----------
+  var selMes = byId("mes"), selCat = byId("cat");
+  var op = el("option", "", "Período inteiro (" + D.periodo + ")"); op.value = "-1"; selMes.appendChild(op);
+  M.forEach(function (m, i) { var o = el("option", "", mesLongo(m.mes) + (m.parcial ? " (parcial)" : "")); o.value = String(i); selMes.appendChild(o); });
+  var o0 = el("option", "", "Todas as categorias"); o0.value = ""; selCat.appendChild(o0);
+  D.categorias.forEach(function (c) { var o = el("option", "", c.categoria); o.value = c.categoria; selCat.appendChild(o); });
 
-  var mediaGasto = meses.reduce(function (s, m) { return s + m.gastos; }, 0) / meses.length;
-  var sel = document.getElementById("mes");
-  meses.forEach(function (m, i) { var o = el("option", "", m.rotulo); o.value = i; sel.appendChild(o); });
+  function irMes(i) { estado.mes = i; atualizar(); }
+  function irCat(c) { estado.cat = c; atualizar(); }
+  selMes.addEventListener("change", function () { irMes(parseInt(selMes.value, 10)); });
+  selCat.addEventListener("change", function () { irCat(selCat.value); });
+  byId("ant").addEventListener("click", function () { irMes(estado.mes === -1 ? M.length - 1 : Math.max(0, estado.mes - 1)); });
+  byId("prox").addEventListener("click", function () { if (estado.mes >= 0 && estado.mes < M.length - 1) irMes(estado.mes + 1); });
+  byId("limpar").addEventListener("click", function () { estado.mes = -1; estado.cat = ""; estado.busca = ""; byId("busca").value = ""; atualizar(); selMes.focus(); });
 
-  // gráfico do ano (fixo; só muda o destaque)
-  var maxAno = Math.max.apply(null, meses.map(function (m) { return Math.max(m.entradas, m.gastos); }));
-  var ano = limpa("ano"), rot = limpa("ano-rotulos");
-  meses.forEach(function (m, i) {
-    var c = el("div", "coluna");
-    c.tabIndex = 0;
-    c.setAttribute("role", "button");
-    c.title = m.rotulo + "\nEntrou: " + fmt.format(m.entradas) + "\nGastou: " + fmt.format(m.gastos) + "\nSobrou: " + fmt.format(m.sobrou);
-    c.setAttribute("aria-label", c.title.replace(/\n/g, ", "));
-    var e = el("i", "e"); e.style.height = (100 * m.entradas / maxAno) + "%";
-    var g = el("i", "g"); g.style.height = (100 * m.gastos / maxAno) + "%";
-    c.appendChild(e); c.appendChild(g);
-    c.addEventListener("click", function () { mostrar(i); });
-    c.addEventListener("keydown", function (ev) { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); mostrar(i); } });
-    ano.appendChild(c);
-    var r = el("div");
-    var nome = el("div", "", m.rotulo.slice(0, 3));
-    nome.appendChild(el("span", "a", m.rotulo.slice(3)));
-    r.appendChild(nome);
-    r.appendChild(el("div", "s" + (m.sobrou < 0 ? " neg" : ""), fmt0.format(m.sobrou)));
-    rot.appendChild(r);
-  });
+  // ---------- números do recorte ----------
+  function gastoCat(m, c) { return m.categorias[c] || 0; }
+  function fixosNoMes(mes) {
+    return D.recorrentes.filter(function (r) { return r.primeiro_mes <= mes && mes <= r.ultimo_mes; });
+  }
 
-  // recorrentes (fixo)
-  var tb = limpa("recorrentes");
-  var ultimo = meses[meses.length - 1].mes;
-  D.recorrentes.forEach(function (r) {
-    var tr = el("tr");
-    tr.appendChild(el("td", "", r.descricao));
-    tr.appendChild(el("td", "", r.categoria));
-    tr.appendChild(el("td", "n", fmt.format(r.valor_mensal)));
-    tr.appendChild(el("td", "n", fmt0.format(r.custo_em_12_meses)));
-    var td = el("td");
-    var ativo = r.ultimo_mes === ultimo;
-    td.appendChild(el("span", "tag " + (ativo ? "ok" : "parou"),
-      ativo ? "ativa há " + r.meses + " meses" : "parou depois de " + nomeMesLongo(r.ultimo_mes)));
-    tr.appendChild(td);
-    tb.appendChild(tr);
-  });
-  if (!D.recorrentes.length) { var tr0 = el("tr"); var td0 = el("td", "", "Nenhum gasto repetido encontrado."); td0.colSpan = 5; tr0.appendChild(td0); tb.appendChild(tr0); }
+  function desenharRecorte() {
+    var r = limpa("recorte");
+    var m = estado.mes >= 0 ? M[estado.mes] : null;
+    texto(r, "Mostrando ");
+    negrito(r, m ? mesLongo(m.mes) : "o período inteiro");
+    if (estado.cat) {
+      texto(r, " em ");
+      negrito(r, estado.cat);
+      var v = m ? gastoCat(m, estado.cat) : soma(M.map(function (x) { return gastoCat(x, estado.cat); }));
+      var total = m ? m.gastos : soma(M.map(function (x) { return x.gastos; }));
+      texto(r, ": " + fmt.format(v) + ", " + pct1.format(total ? 100 * v / total : 0) + "% dos gastos.");
+    } else {
+      texto(r, ".");
+    }
+    byId("limpar").hidden = estado.mes === -1 && !estado.cat;
+    byId("aviso-parcial").classList.toggle("ativo", !!(m && m.parcial));
+  }
 
-  var ol = limpa("conclusoes");
-  D.conclusoes.forEach(function (c) { ol.appendChild(el("li", "", c)); });
-
-  function mostrar(i) {
-    var m = meses[i];
-    sel.value = i;
-    document.getElementById("ant").disabled = i === 0;
-    document.getElementById("prox").disabled = i === meses.length - 1;
-    document.getElementById("titulo").textContent = "Resumo de " + nomeMesLongo(m.mes);
-    document.getElementById("aviso").style.display = m.parcial ? "block" : "none";
-
-    document.getElementById("k-entrou").textContent = fmt.format(m.entradas);
-    document.getElementById("k-entrou-x").textContent = "salário, Pix e outras entradas";
-    document.getElementById("k-gastou").textContent = fmt.format(m.gastos);
-    var dif = mediaGasto ? 100 * (m.gastos / mediaGasto - 1) : 0;
-    document.getElementById("k-gastou-x").textContent =
-      (Math.abs(dif) < 0.5 ? "igual à" : Math.abs(dif).toFixed(0).replace(".", ",") + "% " + (dif > 0 ? "acima da" : "abaixo da")) + " média de " + fmt0.format(mediaGasto);
-    var ks = document.getElementById("k-sobrou");
+  function desenharKpis() {
+    var m = estado.mes >= 0 ? M[estado.mes] : null;
+    var ks = byId("k-sobrou"), ctx;
+    if (!m) {
+      byId("k-sobrou-nome").textContent = "Sobrou no período";
+      ks.textContent = T.sobrou;
+      ks.className = "kpi-valor" + (T.sobrou.charAt(0) === "-" ? " neg" : "");
+      ctx = limpa("k-sobrou-ctx"); negrito(ctx, T.pct_sobrou + "%"); texto(ctx, " do que entrou." + (T.fora_das_contas !== "R$$ 0,00" ? " Inclui " + T.fora_das_contas + " que foram para aplicação." : ""));
+      byId("k-entrou").textContent = T.entradas;
+      byId("k-entrou-ctx").textContent = "salário, Pix e outras entradas em " + T.meses + " meses";
+      byId("k-gastou").textContent = T.gastos;
+      ctx = limpa("k-gastou-ctx"); texto(ctx, "média de "); negrito(ctx, T.gasto_medio_mes); texto(ctx, " por mês");
+      byId("k-fixos").textContent = T.recorrentes_mes;
+      byId("k-fixos-ctx").textContent = "por mês, em " + T.recorrentes_ativas + " cobranças ativas (" + T.recorrentes_12m + " em 12 meses)";
+      return;
+    }
+    var ant = estado.mes > 0 ? M[estado.mes - 1] : null;
+    byId("k-sobrou-nome").textContent = "Sobrou em " + m.rotulo;
     ks.textContent = fmt.format(m.sobrou);
-    ks.className = "valor" + (m.sobrou < 0 ? " neg" : "");
-    document.getElementById("k-sobrou-x").textContent = m.entradas > 0
-      ? (m.sobrou < 0 ? "gastou mais do que entrou" : (100 * m.sobrou / m.entradas).toFixed(1).replace(".", ",") + "% do que entrou")
-      : "";
-    document.getElementById("k-fora").textContent = fmt.format(m.fora);
+    ks.className = "kpi-valor" + (m.sobrou < 0 ? " neg" : "");
+    ctx = limpa("k-sobrou-ctx");
+    if (m.sobrou < 0) { negrito(ctx, "Gastou mais do que entrou."); }
+    else if (m.entradas > 0) { negrito(ctx, pct1.format(100 * m.sobrou / m.entradas) + "%"); texto(ctx, " do que entrou."); }
+    if (ant) texto(ctx, " No mês anterior: " + fmt.format(ant.sobrou) + ".");
+    if (m.fora > 0) texto(ctx, " Inclui " + fmt.format(m.fora) + " para aplicação.");
 
-    // categorias do mês com a média do período
-    var box = limpa("categorias");
-    var maxCat = 0;
-    m.categorias.forEach(function (c) { maxCat = Math.max(maxCat, c[1], D.medias[c[0]] || 0); });
-    m.categorias.forEach(function (c) {
-      var linha = el("div", "cat");
-      var media = D.medias[c[0]] || 0;
-      linha.title = c[0] + ": " + fmt.format(c[1]) + " neste mês, média " + fmt.format(media);
-      linha.appendChild(el("div", "nome", c[0]));
-      var tr = el("div", "trilho");
-      var b = el("div", "barra" + (c[0] === "Sem categoria" ? " sem" : ""));
-      b.style.width = (100 * c[1] / maxCat) + "%";
-      var t = el("div", "media"); t.style.left = "calc(" + (100 * media / maxCat) + "% - 1px)";
-      tr.appendChild(b); tr.appendChild(t);
-      linha.appendChild(tr);
-      linha.appendChild(el("div", "valor", fmt.format(c[1])));
-      var d = media ? 100 * (c[1] / media - 1) : 0;
-      linha.appendChild(el("div", "dif", "média " + fmt0.format(media) +
-        (Math.abs(d) >= 25 ? " · " + Math.abs(d).toFixed(0) + "% " + (d > 0 ? "acima" : "abaixo") : "")));
-      box.appendChild(linha);
+    byId("k-entrou").textContent = fmt.format(m.entradas);
+    byId("k-entrou-ctx").textContent = "média do período: " + fmt0.format(mediaEntrou) + " por mês";
+    byId("k-gastou").textContent = fmt.format(m.gastos);
+    var dif = mediaGasto ? 100 * (m.gastos / mediaGasto - 1) : 0;
+    ctx = limpa("k-gastou-ctx");
+    if (Math.abs(dif) < 0.5) texto(ctx, "igual à média de " + fmt0.format(mediaGasto));
+    else { negrito(ctx, pct0.format(Math.abs(dif)) + "% " + (dif > 0 ? "acima" : "abaixo")); texto(ctx, " da média de " + fmt0.format(mediaGasto) + " por mês"); }
+    var fx = fixosNoMes(m.mes), vf = soma(fx.map(function (r) { return r.valor_mensal; }));
+    byId("k-fixos").textContent = fmt.format(vf);
+    byId("k-fixos-ctx").textContent = fx.length + " cobranças neste mês, " + pct0.format(m.gastos ? 100 * vf / m.gastos : 0) + "% do que foi gasto";
+  }
+
+  // ---------- pergunta 1: categorias ----------
+  function desenharCategorias() {
+    var m = estado.mes >= 0 ? M[estado.mes] : null;
+    var linhas = D.categorias.map(function (c) {
+      return { nome: c.categoria, valor: m ? gastoCat(m, c.categoria) : c.media_mensal, media: c.media_mensal, pct: c.pct_do_total };
+    }).filter(function (l) { return l.valor > 0 || l.nome === estado.cat; });
+    linhas.sort(function (a, b) { return b.valor - a.valor; });
+    var max = Math.max.apply(null, linhas.map(function (l) { return Math.max(l.valor, m ? l.media : 0); }).concat([1]));
+    byId("cat-titulo").textContent = m ? "Gasto em cada categoria em " + m.rotulo : "Gasto médio por mês em cada categoria";
+    byId("cat-leg-barra").textContent = m ? "gasto em " + m.rotulo : "média por mês";
+    byId("cat-leg-media").hidden = !m;
+    var box = limpa("cats");
+    box.classList.toggle("com-escolha", !!estado.cat);
+    linhas.forEach(function (l) {
+      var b = el("button", "cat-linha" + (l.nome === "Sem categoria" ? " sem" : ""));
+      b.type = "button";
+      b.setAttribute("aria-pressed", l.nome === estado.cat ? "true" : "false");
+      var desc = m
+        ? l.nome + ": " + fmt.format(l.valor) + " em " + m.rotulo + ", média de " + fmt.format(l.media) + " por mês"
+        : l.nome + ": " + fmt.format(l.valor) + " por mês, " + pct1.format(l.pct) + "% dos gastos";
+      b.setAttribute("aria-label", desc + (l.nome === estado.cat ? ". Filtro ativo, toque para tirar" : ". Toque para filtrar"));
+      b.appendChild(el("span", "cat-nome", l.nome));
+      var tr = el("span", "trilho");
+      var barra = el("span", "barra"); barra.style.transform = "scaleX(" + (l.valor / max) + ")";
+      tr.appendChild(barra);
+      if (m) { var t = el("span", "media"); t.style.left = (100 * l.media / max) + "%"; tr.appendChild(t); }
+      b.appendChild(tr);
+      var v = el("span", "cat-valor", fmt.format(l.valor));
+      if (m) {
+        var d = l.media ? 100 * (l.valor / l.media - 1) : 0;
+        v.appendChild(el("small", "", Math.abs(d) < 10 ? "perto da média" : pct0.format(Math.abs(d)) + "% " + (d > 0 ? "acima" : "abaixo")));
+      } else {
+        v.appendChild(el("small", "", pct1.format(l.pct) + "% dos gastos"));
+      }
+      b.appendChild(v);
+      b.addEventListener("click", function () { irCat(estado.cat === l.nome ? "" : l.nome); });
+      box.appendChild(b);
+    });
+    var r = limpa("r-cat-recorte");
+    if (m && linhas.length) {
+      texto(r, "Em " + m.rotulo + ", a maior foi ");
+      negrito(r, linhas[0].nome);
+      texto(r, ", com " + fmt.format(linhas[0].valor) + ".");
+    }
+  }
+
+  // ---------- pergunta 2: mês a mês ----------
+  function passoBonito(bruto) {
+    var p = Math.pow(10, Math.floor(Math.log10(bruto)));
+    var n = bruto / p;
+    return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * p;
+  }
+  var dica = byId("dica");
+  function mostrarDica(col, linhas, titulo) {
+    dica.textContent = "";
+    dica.appendChild(el("strong", "", titulo));
+    linhas.forEach(function (l) {
+      var d = el("div", "l"); d.appendChild(el("span", "", l[0])); d.appendChild(el("b", "", l[1])); dica.appendChild(d);
+    });
+    var g = byId("grafico-meses").getBoundingClientRect(), c = col.getBoundingClientRect();
+    dica.classList.add("visivel");
+    var w = dica.offsetWidth;
+    var x = c.left - g.left + c.width / 2 - w / 2;
+    dica.style.left = Math.max(0, Math.min(g.width - w, x)) + "px";
+    dica.style.top = "-0.5rem";
+  }
+  function esconderDica() { dica.classList.remove("visivel"); }
+
+  function desenharMeses() {
+    var cat = estado.cat;
+    var valores = M.map(function (m) { return cat ? gastoCat(m, cat) : m.sobrou; });
+    var media = cat ? mediaCat[cat] : null;
+    var topoBruto = Math.max(0, Math.max.apply(null, valores), media || 0);
+    var fundoBruto = Math.min(0, Math.min.apply(null, valores));
+    var passo = passoBonito(((topoBruto - fundoBruto) || 1) / 4);
+    var topo = Math.ceil(topoBruto / passo) * passo, fundo = Math.floor(fundoBruto / passo) * passo;
+    if (topo === fundo) topo = fundo + passo;
+    function y(v) { return 100 * (topo - v) / (topo - fundo); }
+
+    byId("meses-titulo").textContent = cat ? "Gasto em " + cat + " em cada mês" : "Quanto sobrou em cada mês";
+    var leg = limpa("meses-legenda");
+    function itemLeg(cls, t) { var li = el("li"); li.appendChild(el("span", "chave " + cls)); texto(li, t); leg.appendChild(li); }
+    if (cat) { itemLeg("", "gasto no mês"); itemLeg("linha", "média do período"); }
+    else { itemLeg("", "sobrou"); itemLeg("falta", "faltou (gastou mais do que entrou)"); }
+
+    var eixo = limpa("eixo-y"), area = limpa("area");
+    for (var v = fundo; v <= topo + passo / 2; v += passo) {
+      var s = el("span", "", fmt0.format(v).replace(/ /g, " ")); s.style.top = y(v) + "%"; eixo.appendChild(s);
+      var g = el("div", "grade" + (Math.abs(v) < passo / 1000 ? " zero" : "")); g.style.top = y(v) + "%"; area.appendChild(g);
+    }
+    if (cat) {
+      var lm = el("div", "linha-media"); lm.style.top = y(media) + "%";
+      lm.appendChild(el("span", "", "média " + fmt0.format(media))); area.appendChild(lm);
+    }
+    var imax = valores.indexOf(Math.max.apply(null, valores)), imin = valores.indexOf(Math.min.apply(null, valores));
+    var cols = el("div", "colunas");
+    var rotulos = limpa("eixo-x");
+    M.forEach(function (m, i) {
+      var val = valores[i];
+      var b = el("button", "coluna"); b.type = "button";
+      b.setAttribute("aria-pressed", i === estado.mes ? "true" : "false");
+      var linhasDica = cat
+        ? [["Gasto em " + cat, fmt.format(val)], ["Média do período", fmt.format(media)], ["Gasto total do mês", fmt.format(m.gastos)]]
+        : [["Entrou", fmt.format(m.entradas)], ["Gastou", fmt.format(m.gastos)], ["Sobrou", fmt.format(m.sobrou)]];
+      b.setAttribute("aria-label", mesLongo(m.mes) + ": " + linhasDica.map(function (l) { return l[0] + " " + l[1]; }).join(", ") + (i === estado.mes ? ". Mês aberto" : ". Abrir o mês"));
+      var barra = el("span", "b" + (val < 0 ? " negativo" : " pos"));
+      var y0 = y(0), yv = y(val);
+      barra.style.top = Math.min(y0, yv) + "%";
+      barra.style.height = Math.max(Math.abs(y0 - yv), val ? 0.6 : 0) + "%";
+      b.appendChild(barra);
+      if (i === estado.mes || i === imax || (i === imin && val < 0)) {
+        var rv = el("span", "v" + (i === estado.mes ? " sempre" : "") + (val < 0 ? " neg" : ""), fmt0.format(val).replace(/ /g, " "));
+        if (val < 0) rv.style.top = "calc(" + yv + "% + 4px)"; else rv.style.top = "calc(" + yv + "% - 1.2rem)";
+        b.appendChild(rv);
+      }
+      b.addEventListener("click", function () { irMes(estado.mes === i ? -1 : i); });
+      b.addEventListener("pointerenter", function () { mostrarDica(b, linhasDica, mesLongo(m.mes)); });
+      b.addEventListener("pointerleave", esconderDica);
+      b.addEventListener("focus", function () { mostrarDica(b, linhasDica, mesLongo(m.mes)); });
+      b.addEventListener("blur", esconderDica);
+      cols.appendChild(b);
+      var r = el("span", (i === estado.mes ? "ativo" : "") + (i === 0 ? " pri" : ""), m.rotulo.slice(0, 3));
+      r.appendChild(el("b", "", (i === 0 || m.mes.slice(5) === "01") ? "20" + m.rotulo.slice(4) : ""));
+      rotulos.appendChild(r);
+    });
+    area.appendChild(cols);
+
+    // tabela alternativa (mesmos números, sem depender do mouse)
+    var tb = limpa("tabela-meses");
+    byId("th-cat-mes").hidden = !cat;
+    byId("th-cat-mes").firstChild.textContent = cat ? "Em " + cat : "";
+    M.forEach(function (m, i) {
+      var tr = el("tr");
+      tr.appendChild(el("td", "", mesLongo(m.mes)));
+      tr.appendChild(el("td", "n", fmt.format(m.entradas)));
+      tr.appendChild(el("td", "n", fmt.format(m.gastos)));
+      tr.appendChild(el("td", "n" + (m.sobrou < 0 ? " neg" : ""), fmt.format(m.sobrou)));
+      if (cat) tr.appendChild(el("td", "n", fmt.format(valores[i])));
+      tb.appendChild(tr);
     });
 
-    var ul = limpa("maiores");
-    m.maiores.forEach(function (g) {
-      var li = el("li");
-      li.appendChild(el("span", "dia", diaMes(g[0])));
-      var desc = el("span", "desc", g[1]); desc.appendChild(el("small", "", g[2]));
-      li.appendChild(desc);
-      li.appendChild(el("span", "v", fmt.format(g[3])));
-      ul.appendChild(li);
-    });
+    var r = limpa("r-meses-recorte");
+    if (cat) {
+      texto(r, cat + " pesou mais em ");
+      negrito(r, M[imax].rotulo);
+      texto(r, " (" + fmt.format(valores[imax]) + ", contra a média de " + fmt.format(media) + ").");
+    }
+  }
 
-    var us = limpa("semcat");
-    if (!m.sem_categoria.length) us.appendChild(el("li", "vazio", "Tudo categorizado neste mês."));
-    m.sem_categoria.forEach(function (g) {
-      var li = el("li");
-      li.appendChild(el("span", "dia", diaMes(g[0])));
-      li.appendChild(el("span", "desc", g[1]));
-      li.appendChild(el("span", "v", (g[2] > 0 ? "+" : "") + fmt.format(Math.abs(g[2]))));
-      us.appendChild(li);
+  // ---------- pergunta 3: lançamentos ----------
+  var colunasLanc = [0, 1, 2, 3];
+  function desenharLancamentos() {
+    var m = estado.mes >= 0 ? M[estado.mes].mes : null;
+    var busca = semAcento(estado.busca.trim());
+    var linhas = D.gastos.filter(function (g) {
+      if (m && g[0].slice(0, 7) !== m) return false;
+      if (estado.cat && g[2] !== estado.cat) return false;
+      if (estado.esconderFixos && g[4]) return false;
+      if (busca && semAcento(g[1]).indexOf(busca) === -1) return false;
+      return true;
     });
+    var o = estado.ordemLanc;
+    linhas.sort(function (a, b) {
+      var x = a[o.col], z = b[o.col];
+      var c = typeof x === "number" ? x - z : x.localeCompare(z, "pt-BR");
+      return c * o.dir || b[3] - a[3];
+    });
+    var cont = limpa("lanc-contagem");
+    negrito(cont, linhas.length + (linhas.length === 1 ? " gasto" : " gastos"));
+    texto(cont, " somando ");
+    negrito(cont, fmt.format(soma(linhas.map(function (g) { return g[3]; }))));
+    if (estado.esconderFixos) texto(cont, ", sem as contas fixas");
+    texto(cont, ".");
+    var tb = limpa("tabela-lanc");
+    if (!linhas.length) {
+      var tr0 = el("tr", "vazio"); var td0 = el("td", "", "Nenhum gasto com esses filtros. Tente limpar a busca ou mostrar as contas fixas."); td0.colSpan = 4; tr0.appendChild(td0); tb.appendChild(tr0);
+    }
+    var frag = document.createDocumentFragment();
+    linhas.forEach(function (g) {
+      var tr = el("tr");
+      tr.appendChild(el("td", "data", dataCurta(g[0])));
+      var d = el("td", "desc", g[1]);
+      if (g[4]) d.appendChild(el("span", "tag fixo", "fixo"));
+      d.appendChild(el("small", "cat-movel", g[2]));
+      tr.appendChild(d);
+      tr.appendChild(el("td", "cat col-cat", g[2]));
+      tr.appendChild(el("td", "n", fmt.format(g[3])));
+      frag.appendChild(tr);
+    });
+    tb.appendChild(frag);
+    marcarOrdem("#lancamentos th[data-col]", function (th) { return parseInt(th.getAttribute("data-col"), 10) === o.col; }, o.dir);
+  }
+  function marcarOrdem(seletor, ehAtual, dir) {
+    Array.prototype.forEach.call(document.querySelectorAll(seletor), function (th) {
+      if (ehAtual(th)) th.setAttribute("aria-sort", dir > 0 ? "ascending" : "descending");
+      else th.removeAttribute("aria-sort");
+    });
+  }
+  Array.prototype.forEach.call(document.querySelectorAll("#lancamentos th[data-col] button"), function (bt) {
+    bt.addEventListener("click", function () {
+      var col = parseInt(bt.parentNode.getAttribute("data-col"), 10);
+      var o = estado.ordemLanc;
+      if (o.col === col) o.dir = -o.dir; else { o.col = col; o.dir = col === 3 ? -1 : 1; }
+      desenharLancamentos();
+    });
+  });
+  var esperaBusca;
+  byId("busca").addEventListener("input", function (ev) {
+    clearTimeout(esperaBusca);
+    esperaBusca = setTimeout(function () { estado.busca = ev.target.value; desenharLancamentos(); }, 120);
+  });
+  byId("esconder-fixos").addEventListener("change", function (ev) { estado.esconderFixos = ev.target.checked; desenharLancamentos(); });
 
-    Array.prototype.forEach.call(document.querySelectorAll(".coluna"), function (c, j) {
-      c.classList.toggle("ativa", j === i);
-      c.setAttribute("aria-pressed", j === i ? "true" : "false");
+  // ---------- pergunta 4: cobranças fixas ----------
+  function desenharFixos() {
+    var m = estado.mes >= 0 ? M[estado.mes].mes : null;
+    var ano = estado.modoFixos === "ano";
+    var linhas = D.recorrentes.filter(function (r) {
+      if (!estado.paradas && !r.ativa) return false;
+      if (estado.cat && r.categoria !== estado.cat) return false;
+      return true;
+    });
+    var o = estado.ordemFixos;
+    linhas.sort(function (a, b) {
+      var c = o.col === "valor" ? a.valor_mensal - b.valor_mensal : String(a[o.col]).localeCompare(String(b[o.col]), "pt-BR");
+      return c * o.dir;
+    });
+    byId("th-fixo-valor").textContent = ano ? "Em 12 meses" : "Por mês";
+    var tb = limpa("tabela-fixos"), total = 0;
+    if (!linhas.length) {
+      var tr0 = el("tr", "vazio"); var td0 = el("td", "", estado.cat ? "Nenhuma cobrança fixa em " + estado.cat + "." : "Nenhuma cobrança fixa encontrada."); td0.colSpan = 4; tr0.appendChild(td0); tb.appendChild(tr0);
+    }
+    linhas.forEach(function (r) {
+      var noMes = m ? (r.primeiro_mes <= m && m <= r.ultimo_mes) : !!r.ativa;
+      var tr = el("tr", noMes ? "" : "apagada");
+      var dd = el("td", "desc", r.descricao);
+      var movel = el("small", "cat-movel", r.categoria + " · ");
+      tr.appendChild(dd);
+      tr.appendChild(el("td", "cat col-cat", r.categoria));
+      var valor = ano ? r.custo_em_12_meses : r.valor_mensal;
+      tr.appendChild(el("td", "n", fmt.format(valor)));
+      if (noMes) total += valor;
+      var td = el("td", "col-sit");
+      var txt;
+      if (m) txt = noMes ? "cobrada em " + M[estado.mes].rotulo : "não cobrada em " + M[estado.mes].rotulo;
+      else txt = r.ativa ? "ativa há " + r.meses + " meses" : "parou depois de " + mesLongo(r.ultimo_mes);
+      td.appendChild(el("span", "tag " + (noMes ? "ok" : "parou"), txt));
+      tr.appendChild(td);
+      movel.appendChild(document.createTextNode(txt));
+      dd.appendChild(movel);
+      tb.appendChild(tr);
+    });
+    byId("fixos-total-rotulo").textContent = m ? "Total cobrado em " + M[estado.mes].rotulo : "Total das ativas";
+    byId("fixos-total").textContent = fmt.format(total) + (ano ? " em 12 meses" : " por mês");
+    marcarOrdem("#fixos th[data-col]", function (th) { return th.getAttribute("data-col") === o.col; }, o.dir);
+  }
+  Array.prototype.forEach.call(document.querySelectorAll("#fixos th[data-col] button"), function (bt) {
+    bt.addEventListener("click", function () {
+      var col = bt.parentNode.getAttribute("data-col"), o = estado.ordemFixos;
+      if (o.col === col) o.dir = -o.dir; else { o.col = col; o.dir = col === "valor" ? -1 : 1; }
+      desenharFixos();
+    });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("input[name=modo-fixos]"), function (r) {
+    r.addEventListener("change", function () { estado.modoFixos = r.value; desenharFixos(); });
+  });
+  byId("mostrar-paradas").addEventListener("change", function (ev) { estado.paradas = ev.target.checked; desenharFixos(); });
+
+  // ---------- pergunta 5: sem categoria ----------
+  function desenharSem() {
+    var tb = limpa("tabela-sem");
+    D.sem_categoria.forEach(function (s) {
+      var tr = el("tr");
+      var d = el("td", "desc", s.descricao);
+      if (s.tipo === "entrada") d.appendChild(el("span", "tag fixo", "entrada"));
+      tr.appendChild(d);
+      tr.appendChild(el("td", "n", String(s.lancamentos)));
+      tr.appendChild(el("td", "n", fmt.format(s.total)));
+      var td = el("td", "so-js");
+      if (s.tipo === "saida") {
+        var b = el("button", "ver", "Ver"); b.type = "button";
+        b.setAttribute("aria-label", "Ver os lançamentos de " + s.descricao + " na lista de gastos");
+        b.addEventListener("click", function () {
+          estado.mes = -1; estado.cat = "Sem categoria"; estado.esconderFixos = false; byId("esconder-fixos").checked = false;
+          estado.busca = s.descricao; byId("busca").value = s.descricao;
+          atualizar();
+          byId("lancamentos").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+          byId("busca").focus({ preventScroll: true });
+        });
+        td.appendChild(b);
+      }
+      tr.appendChild(td);
+      tb.appendChild(tr);
     });
   }
 
-  sel.addEventListener("change", function () { mostrar(parseInt(sel.value, 10)); });
-  document.getElementById("ant").addEventListener("click", function () { mostrar(Math.max(0, parseInt(sel.value, 10) - 1)); });
-  document.getElementById("prox").addEventListener("click", function () { mostrar(Math.min(meses.length - 1, parseInt(sel.value, 10) + 1)); });
-  mostrar(meses.length - 1);
+  function atualizar() {
+    selMes.value = String(estado.mes);
+    selCat.value = estado.cat;
+    byId("ant").disabled = estado.mes === 0;
+    byId("prox").disabled = estado.mes === -1 || estado.mes === M.length - 1;
+    desenharRecorte();
+    desenharKpis();
+    desenharCategorias();
+    desenharMeses();
+    desenharLancamentos();
+    desenharFixos();
+    gravarEndereco();
+  }
+
+  window.addEventListener("hashchange", function () { lerEndereco(); atualizar(); });
+  lerEndereco();
+  desenharSem();
+  atualizar();
 })();
 </script>
 </body>

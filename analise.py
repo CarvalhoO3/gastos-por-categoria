@@ -446,6 +446,8 @@ def calcular_numeros(r: dict[str, pd.DataFrame], parciais: list[str]) -> tuple[d
 
 def dados_painel(r: dict[str, pd.DataFrame], t: dict, conclusoes: list[str],
                  parciais: list[str], exemplo: bool) -> dict:
+    """Tudo o que o painel desenha: os CSVs de resultados/, os números de numeros.json
+    e os gastos lançamento a lançamento (para a busca e o filtro por categoria)."""
     lanc = r["lancamentos"]
     res = r["03_resumo_mensal"]
     por_mes = r["02_gasto_categoria_mes"]
@@ -453,16 +455,14 @@ def dados_painel(r: dict[str, pd.DataFrame], t: dict, conclusoes: list[str],
     gastos = lanc[(lanc["tipo"] == "saida") & (lanc["categoria"] != "Ignorar")].copy()
     gastos["gasto"] = -gastos["valor"]
     gastos["categoria"] = gastos["categoria"].fillna("Sem categoria")
-    # mesma regra de "pontual" de sql/05_maiores_gastos.sql: fora o que se repete em 3+ meses
+    # mesma regra de "pontual" de sql/05_maiores_gastos.sql: fixo = se repete em 3+ meses
     meses_por_par = gastos.groupby(["descricao_busca", "valor"])["mes"].transform("nunique")
-    pontuais = gastos[meses_por_par < 3]
+    gastos["fixo"] = (meses_por_par >= 3).astype(int)
 
     meses = []
     for _, linha in res.iterrows():
         m = linha["mes"]
-        do_mes = pontuais[pontuais["mes"] == m]
         cats = por_mes[por_mes["mes"] == m]
-        sem = lanc[(lanc["mes"] == m) & lanc["categoria"].isna()]
         meses.append({
             "mes": m,
             "rotulo": rotulo_mes(m),
@@ -471,34 +471,86 @@ def dados_painel(r: dict[str, pd.DataFrame], t: dict, conclusoes: list[str],
             "gastos": float(linha["gastos"]),
             "sobrou": float(linha["sobrou"]),
             "fora": float(linha["fora_das_contas"]),
-            "categorias": [[c, float(v)] for c, v in zip(cats["categoria"], cats["gasto"])],
-            "maiores": [[d, desc, c, float(v)] for d, desc, c, v in
-                        do_mes.nlargest(8, "gasto")[["data", "descricao", "categoria", "gasto"]]
-                        .itertuples(index=False)],
-            "sem_categoria": [[d, desc, float(v)] for d, desc, v in
-                              sem[["data", "descricao", "valor"]].itertuples(index=False)],
+            "categorias": {c: float(v) for c, v in zip(cats["categoria"], cats["gasto"])},
         })
     return {
         "exemplo": exemplo,
         "periodo": t["periodo"],
-        "medias": {c: float(v) for c, v in zip(cat["categoria"], cat["media_mensal"])},
         "meses": meses,
+        "categorias": cat.to_dict(orient="records"),
         "recorrentes": r["04_recorrentes"].to_dict(orient="records"),
-        "resumo": {k: t[k] for k in ["entradas", "gastos", "sobrou", "pct_sobrou",
-                                     "gasto_medio_mes", "recorrentes_mes",
-                                     "recorrentes_ativas", "pct_sem_categoria"]},
+        "sem_categoria": r["06_sem_categoria"].to_dict(orient="records"),
+        "gastos": [[d, desc, c, round(float(v), 2), int(f)] for d, desc, c, v, f in
+                   gastos[["data", "descricao", "categoria", "gasto", "fixo"]]
+                   .itertuples(index=False)],
+        "texto": t,
         "conclusoes": conclusoes,
     }
 
 
+def respostas_curtas(t: dict) -> dict[str, str]:
+    """A resposta de cada pergunta do painel em uma frase, só com números de numeros.json."""
+    if t["sobrou"].startswith("-"):
+        saldo = f"Faltaram {t['sobrou'][1:]} em {t['meses']} meses: os gastos passaram as entradas."
+    else:
+        saldo = (f"Sobraram {t['sobrou']} em {t['meses']} meses, "
+                 f"{t['pct_sobrou']}% de tudo o que entrou.")
+    if t["meses_no_vermelho"]:
+        meses = (f"Em {t['meses_no_vermelho']} dos {t['meses']} meses ({t['meses_vermelho_lista']}) "
+                 f"saiu mais do que entrou; o pior foi {t['pior_mes']}, com {t['pior_mes_sobrou']}.")
+    else:
+        meses = f"Em nenhum dos {t['meses']} meses saiu mais do que entrou."
+    return {
+        "saldo": saldo,
+        "categorias": (f"{t['cat_lider']} fica com {t['cat_lider_pct']}% dos gastos, e as três "
+                       f"maiores categorias ({t['top3_cat']}) somam {t['top3_cat_pct']}%."),
+        "meses": meses,
+        "maiores": (f"Fora as contas fixas, o maior gasto foi {t['maior_gasto']}: "
+                    f"{t['maior_gasto_valor']} em {t['maior_gasto_data']}."),
+        "fixos": (f"{t['recorrentes_ativas']} cobranças fixas ativas somam {t['recorrentes_mes']} "
+                  f"por mês, ou {t['recorrentes_12m']} em 12 meses."),
+        "sem": (f"{t['pct_sem_categoria']}% dos gastos ({t['sem_categoria_valor']}) não bateram "
+                f"com nenhuma regra, em {t['sem_categoria_descricoes']} descrições diferentes."),
+    }
+
+
 def gerar_painel(dados: dict, destino: Path) -> None:
+    """Preenche painel_modelo.html. Os números do período já vão escritos no HTML (a página
+    funciona sem JavaScript); o JavaScript usa o JSON embutido para os filtros e gráficos."""
     modelo = Template((PASTA / "painel_modelo.html").read_text(encoding="utf-8"))
     # o JSON vai dentro de <script>; "</" escapado impede fechar a tag por engano
     json_seguro = json.dumps(dados, ensure_ascii=False).replace("</", "<\\/")
-    titulo = "Exemplo fictício" if dados["exemplo"] else "Meu extrato"
-    destino.write_text(modelo.substitute(
-        dados=json_seguro, titulo=html.escape(titulo), periodo=html.escape(dados["periodo"])),
-        encoding="utf-8")
+    t = dados["texto"]
+    campos = {k: html.escape(str(v)) for k, v in t.items()}
+    # o "word joiner" (U+2060) depois do sinal de menos impede quebrar a linha em "-|R$"
+    campos.update({f"r_{k}": html.escape(v).replace("-R$", "-⁠R$")
+                   for k, v in respostas_curtas(t).items()})
+    campos.update(
+        dados=json_seguro,
+        titulo="Dados fictícios" if dados["exemplo"] else "Meu extrato",
+        n_consultas=len([a for a in SQL.glob("*.sql") if not a.stem.startswith("00_")]),
+        conclusoes_html="\n".join(f"<li>{html.escape(c)}</li>" for c in dados["conclusoes"]),
+        sobrou_classe=" neg" if t["sobrou"].startswith("-") else "",
+        sobrou_ctx=(f"<b>{campos['pct_sobrou']}%</b> do que entrou."
+                    + (f" Inclui {campos['fora_das_contas']} que foram para aplicação."
+                       if t["fora_das_contas"] != reais(0) else "")),
+        sem_html="\n".join(
+            f"<tr><td class=\"desc\">{html.escape(s['descricao'])}</td>"
+            f"<td class=\"n\">{s['lancamentos']}</td>"
+            f"<td class=\"n\">{html.escape(reais(s['total']))}</td><td class=\"so-js\"></td></tr>"
+            for s in dados["sem_categoria"]),
+        selo=("O extrato foi gerado pelo gerar_exemplo.py, com "
+              "estabelecimentos inventados e valores sorteados. Nenhum lançamento é de uma "
+              "pessoa real." if dados["exemplo"] else
+              "Relatório do seu extrato. Este arquivo fica só no seu computador: "
+              "não suba para a internet."),
+        fonte=(f"Extrato fictício <code>exemplo/extrato_exemplo.csv</code>, criado pelo "
+               f"<code>gerar_exemplo.py</code> com semente fixa: {campos['lancamentos']} "
+               f"lançamentos de {campos['periodo']}. Como os dados são gerados pelo próprio "
+               "projeto, não há licença de terceiros envolvida." if dados["exemplo"] else
+               f"Seu extrato: {campos['lancamentos']} lançamentos de {campos['periodo']}."),
+    )
+    destino.write_text(modelo.substitute(campos), encoding="utf-8")
 
 
 # ---------- principal ----------

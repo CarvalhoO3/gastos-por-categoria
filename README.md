@@ -36,7 +36,7 @@ Para onde vai o meu dinheiro todo mês?
    - `05_maiores_gastos.sql`: 15 maiores gastos, fora os fixos
    - `06_sem_categoria.sql`: o que ficou sem categoria, do maior valor para o menor
 5. **Gráficos** em [`graficos/`](graficos/) (matplotlib) e resultados de cada consulta em CSV na pasta `resultados/`.
-6. **Painel** [`painel.html`](painel.html): um arquivo só, sem internet, que abre direto no navegador e funciona no celular. Tem um seletor de mês e mostra, para o mês escolhido, quanto entrou, quanto foi gasto e quanto sobrou, os gastos por categoria comparados com a média do período, os maiores gastos e o que ficou sem categoria. Embaixo, o gráfico mês a mês (clicar num mês abre o resumo dele) e a tabela dos gastos fixos.
+6. **Painel** [`painel.html`](painel.html): um arquivo só, gerado pelo `analise.py` com os resultados embutidos, que abre direto no navegador e funciona no celular. Dá para escolher o mês (ou o período inteiro) e a categoria, e a página toda muda junto: quanto entrou, foi gasto e sobrou, os gastos por categoria comparados com a média, o gráfico mês a mês, a lista de gastos com busca e ordenação, as cobranças fixas com o total por mês ou em 12 meses e o que ficou sem categoria para revisar. Sem JavaScript, a página mostra os números do período e os gráficos em PNG.
 
 ### Por que SQL e não pandas na categorização
 
@@ -123,4 +123,4 @@ Colunas a mais (saldo, documento) são ignoradas. Se o seu banco separa "valor" 
 
 ## Ferramentas
 
-SQL (SQLite), Python, pandas, matplotlib, HTML/CSS/JavaScript sem bibliotecas externas.
+SQL (SQLite), Python, pandas, matplotlib, HTML/CSS/JavaScript sem bibliotecas externas (só a fonte vem do Google Fonts).
