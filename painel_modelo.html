@@ -5,31 +5,32 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Gastos por categoria | $titulo | Luan Carvalho</title>
 <meta name="description" content="Painel de gastos por categoria a partir do extrato do banco: SQL (SQLite), Python e um painel com filtro por mês e por categoria.">
-<meta name="theme-color" content="#ECEEE9">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='1' y='1' width='14' height='14' rx='2' fill='%23F2C230' stroke='%2318202D' stroke-width='2'/%3E%3C/svg%3E">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400..800&display=swap">
+<meta name="theme-color" content="#F4F0E6">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2 1h12v14l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5-2 1.5z' fill='%23FCFAF5' stroke='%231F1C17' stroke-width='1.5'/%3E%3Cpath d='M5 6h6M5 9h4' stroke='%230E6B52' stroke-width='1.5'/%3E%3C/svg%3E">
 <script>document.documentElement.classList.add("js");</script>
 <style>
-  /* Mesma família visual do portfólio (carvalhoo3.github.io): papel frio, tinta grafite,
-     cobalto para o que se clica e marca-texto amarelo só no número que importa. */
+  /* Conceito: o extrato impresso do banco. Papel morno de bobina, tinta quase preta,
+     números em fonte de máquina (monoespaçada), verde de conta corrente no que se clica
+     e um marca-texto damasco só no número que importa. Só fontes do sistema: o painel
+     não faz nenhuma requisição para fora, nem para buscar fonte. */
   :root {
-    --papel: #ECEEE9;
-    --papel-2: #E1E5DE;
-    --folha: #F7F8F5;
-    --tinta: #18202D;
-    --grafite: #475163;
-    --linha: rgba(24, 32, 45, 0.14);
-    --linha-forte: rgba(24, 32, 45, 0.28);
-    --cobalto: #2B45D8;
-    --cobalto-escuro: #1F34AE;
-    --cobalto-claro: #E4E8FB;
-    --marca-texto: #F2C230;
-    --barra: #4F5A6E;
-    --falta: #B3261E;
+    --papel: #F4F0E6;
+    --papel-2: #E9E3D5;
+    --folha: #FCFAF5;
+    --tinta: #1F1C17;
+    --grafite: #5B5449;
+    --linha: rgba(31, 28, 23, 0.14);
+    --linha-forte: rgba(31, 28, 23, 0.3);
+    --cobalto: #0E6B52;
+    --cobalto-escuro: #0A5240;
+    --cobalto-claro: #DCEEE6;
+    --marca-texto: #F6B994;
+    --barra: #6E6658;
+    --falta: #A8321F;
 
-    --fonte: "Schibsted Grotesk", "Segoe UI", system-ui, -apple-system, sans-serif;
+    --fonte: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --serifa: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+    --mono: ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
     --titulo: clamp(2.25rem, 1.6rem + 2.6vw, 3.5rem);
     --h2: clamp(1.375rem, 1.15rem + 0.9vw, 1.875rem);
     --pequeno: 0.875rem;
@@ -51,7 +52,9 @@
   a { color: var(--cobalto); text-underline-offset: 0.2em; text-decoration-thickness: 1px; }
   a:hover { color: var(--cobalto-escuro); text-decoration-thickness: 2px; }
   :focus-visible { outline: 3px solid var(--cobalto); outline-offset: 2px; border-radius: 2px; }
-  h1, h2, h3 { margin: 0; line-height: 1.08; font-weight: 750; letter-spacing: -0.025em; text-wrap: balance; }
+  h1, h2, h3 { margin: 0; line-height: 1.08; font-weight: 700; letter-spacing: -0.01em; text-wrap: balance; }
+  h1, h2 { font-family: var(--serifa); }
+  .kpi-valor, .ficha dd, .grande { font-family: var(--mono); letter-spacing: -0.02em; }
   p { margin: 0 0 0.75em; }
   code { font-size: 0.92em; background: var(--papel-2); padding: 0.05em 0.35em; border-radius: 3px; }
   .num { font-variant-numeric: tabular-nums; }
@@ -89,7 +92,14 @@
     .abertura > .lado { grid-column: 2; grid-row: 2 / span 3; align-self: end; display: grid; gap: 1.25rem; }
   }
   .lado { display: grid; gap: 1rem; }
-  .cargo { margin: 0; font-weight: 600; color: var(--grafite); font-size: var(--pequeno); }
+  .principal { border-top: 3px double var(--tinta); border-bottom: 1px dashed var(--linha-forte); padding: 0.75rem 0 1rem; display: grid; gap: 0.25rem; }
+  .grande { margin: 0; font-size: clamp(3rem, 2rem + 4vw, 4.75rem); font-weight: 700; line-height: 1; color: var(--tinta); justify-self: start;
+    background: linear-gradient(transparent 62%, var(--marca-texto) 62%, var(--marca-texto) 90%, transparent 90%); padding: 0 0.06em; }
+  .principal-ctx { margin: 0; font-size: var(--pequeno); color: var(--grafite); max-width: 40ch; }
+  .principal-ctx b { color: var(--tinta); font-weight: 650; }
+  /* tabela fixo x variável: a fatia fixa como barrinha dentro da célula */
+  .fatia { display: inline-block; vertical-align: middle; width: 3.5rem; height: 8px; margin-right: 0.5rem; background: var(--papel-2); border-radius: 2px; position: relative; overflow: hidden; }
+  .fatia::before { content: ""; position: absolute; inset: 0 auto 0 0; width: calc(var(--p) * 1%); background: var(--cobalto); }
   h1 { font-size: var(--titulo); max-width: 18ch; }
   .resumo { font-size: clamp(1.0625rem, 1rem + 0.35vw, 1.25rem); max-width: 52ch; color: var(--tinta); margin: 0; text-wrap: pretty; }
   .selo {
@@ -185,9 +195,9 @@
   .trilho .barra { position: absolute; inset: 4px auto 4px 0; width: 100%; border-radius: 0 3px 3px 0; background: var(--barra);
     transform-origin: left center; transition: transform 320ms var(--saida), background-color var(--rapido); }
   .trilho .media { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--tinta); border-radius: 1px; }
-  .cat-linha.sem .barra { background: repeating-linear-gradient(135deg, var(--barra) 0 3px, #8E97A8 3px 6px); }
+  .cat-linha.sem .barra { background: repeating-linear-gradient(135deg, var(--barra) 0 3px, #A39B8C 3px 6px); }
   .cats.com-escolha .cat-linha { color: var(--grafite); }
-  .cats.com-escolha .cat-linha .barra { background: #858E9F; }
+  .cats.com-escolha .cat-linha .barra { background: #9C9486; }
   .cats.com-escolha .cat-linha[aria-pressed="true"] { color: var(--tinta); background: var(--cobalto-claro); }
   .cat-linha[aria-pressed="true"] .barra { background: var(--cobalto); }
   .dica-uso { margin: 0.75rem 0 0; font-size: var(--mini); color: var(--grafite); }
@@ -203,7 +213,7 @@
   .linha-media span { position: absolute; right: 0; bottom: 3px; font-size: 0.75rem; font-weight: 600; background: var(--folha); padding: 0 0.25rem; font-variant-numeric: tabular-nums; }
   .colunas { position: absolute; inset: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
   .coluna { position: relative; margin: 0; padding: 0; border: 0; background: transparent; cursor: pointer; border-radius: 4px 4px 0 0; font: inherit; color: inherit; }
-  .coluna:hover, .coluna:focus-visible { background: rgba(24, 32, 45, 0.05); }
+  .coluna:hover, .coluna:focus-visible { background: rgba(31, 28, 23, 0.05); }
   .coluna[aria-pressed="true"] { background: var(--cobalto-claro); }
   .coluna .b { position: absolute; left: 22%; right: 22%; max-width: 2.5rem; margin: 0 auto; background: var(--barra); transition: background-color var(--rapido); }
   .coluna .b.pos { border-radius: 3px 3px 0 0; }
@@ -217,13 +227,13 @@
   .dica {
     position: absolute; z-index: 5; pointer-events: none; min-width: 11rem; padding: 0.6rem 0.75rem;
     background: var(--tinta); color: var(--papel); border-radius: var(--raio); font-size: var(--pequeno); line-height: 1.35;
-    box-shadow: 0 8px 24px rgba(24, 32, 45, 0.22); opacity: 0; transform: translateY(4px);
+    box-shadow: 0 8px 24px rgba(31, 28, 23, 0.22); opacity: 0; transform: translateY(4px);
     transition: opacity 120ms var(--saida), transform 120ms var(--saida);
   }
   .dica.visivel { opacity: 1; transform: none; }
   .dica strong { display: block; margin-bottom: 0.25rem; }
   .dica .l { display: flex; justify-content: space-between; gap: 1rem; font-variant-numeric: tabular-nums; }
-  .dica .l span:first-child { color: #C9CFDA; }
+  .dica .l span:first-child { color: #D9D2C4; }
   .dica .l b { font-weight: 650; }
   details.tabela-alt { margin-top: 0.75rem; font-size: var(--pequeno); }
   details.tabela-alt summary { cursor: pointer; color: var(--cobalto); font-weight: 600; min-height: 44px; display: flex; align-items: center; width: max-content; max-width: 100%; }
@@ -242,7 +252,7 @@
   .alternar label:has(input:focus-visible) { outline: 3px solid var(--cobalto); outline-offset: 2px; }
   .contagem { margin: 0 0 0.5rem; font-size: var(--pequeno); color: var(--grafite); }
   .contagem b { color: var(--tinta); font-variant-numeric: tabular-nums; }
-  .rolagem { max-height: 26rem; overflow: auto; border: 1px solid var(--linha); border-radius: 4px; background: #FBFBF9; overscroll-behavior: contain; }
+  .rolagem { max-height: 26rem; overflow: auto; border: 1px solid var(--linha); border-radius: 4px; background: #FFFDF8; overscroll-behavior: contain; }
   .rolagem.curta { max-height: none; }
   table { width: 100%; border-collapse: collapse; font-size: 0.9375rem; }
   caption { text-align: left; }
@@ -260,7 +270,7 @@
   td.desc { min-width: 12rem; overflow-wrap: break-word; }
   td.data { color: var(--grafite); font-variant-numeric: tabular-nums; white-space: nowrap; }
   td.cat { color: var(--grafite); white-space: nowrap; }
-  tbody tr:hover { background: rgba(24, 32, 45, 0.035); }
+  tbody tr:hover { background: rgba(31, 28, 23, 0.035); }
   tbody tr.apagada td { color: var(--grafite); }
   tbody tr.apagada td.desc { text-decoration: line-through; text-decoration-color: var(--linha-forte); }
   tfoot td { font-weight: 700; border-bottom: 0; background: var(--papel-2); position: sticky; bottom: 0; }
@@ -309,6 +319,7 @@
     .col-cat, .col-sit { display: none; }
     td.data { font-size: var(--mini); }
     .cat-movel { display: block; }
+    .fatia { display: none; }
     td.desc { min-width: 0; }
     td { padding: 0.5rem; }
     th > span, th > button { padding: 0 0.5rem; }
@@ -325,6 +336,9 @@
     .achado { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); }
     .achado-cabeca { position: sticky; top: 6.5rem; }
     .achado.largo { grid-template-columns: 1fr; }
+    .achado.largo .achado-cabeca { position: static; display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); column-gap: 3rem; align-items: start; }
+    .achado.largo .achado-cabeca > .pergunta-num, .achado.largo .achado-cabeca > h2 { grid-column: 1 / -1; }
+    .achado.largo .resposta { max-width: 52ch; }
   }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { transition-duration: 1ms !important; animation-duration: 1ms !important; }
@@ -345,10 +359,13 @@
 
 <main id="conteudo">
   <header class="abertura">
-    <p class="cargo">Ferramenta de extrato bancário · exemplo com dados fictícios</p>
-    <h1>Para onde vai o dinheiro do mês</h1>
-    <p class="resumo">O extrato do banco, de $periodo, separado por categoria com SQL. Escolha um mês ou uma categoria e todos os números da página mudam junto.</p>
+    <h1>Quanto do mês já começa gasto?</h1>
+    <p class="resumo">$abertura_resumo</p>
     <div class="lado">
+      <div class="principal">
+        <p class="grande">$est_pct_fixo_medio%</p>
+        <p class="principal-ctx">do gasto de cada mês foi para cobranças fixas, em média. Intervalo de 95%: <b>$est_pct_fixo_ic_min% a $est_pct_fixo_ic_max%</b>.</p>
+      </div>
       <dl class="ficha">
         <div><dt>lançamentos no extrato</dt><dd>$lancamentos</dd></div>
         <div><dt>meses, de $periodo</dt><dd>$meses</dd></div>
@@ -402,6 +419,35 @@
       </div>
     </div>
     <p class="nota-kpi">Sobrou = entradas menos gastos. O que está marcado como "Ignorar" (aplicação, transferência entre contas suas) não conta como gasto nem como entrada.</p>
+  </section>
+
+  <section class="achado largo" id="comprometido" aria-labelledby="t-comp">
+    <div class="achado-cabeca">
+      <p class="pergunta-num">A conta de cada mês</p>
+      <h2 id="t-comp">Fixo e variável, mês a mês</h2>
+      <p class="resposta">$r_comprometido</p>
+      <p class="resposta-recorte">$r_teste</p>
+    </div>
+    <div class="painel">
+      <div class="rolagem curta" tabindex="0" role="region" aria-labelledby="t-comp">
+        <table>
+          <caption class="sr">Gasto de cada mês dividido entre cobranças fixas e gasto variável</caption>
+          <thead><tr>
+            <th scope="col"><span>Mês</span></th>
+            <th scope="col" class="n col-cat"><span>Gastou</span></th>
+            <th scope="col" class="n"><span>Fixas</span></th>
+            <th scope="col" class="n"><span>Parte fixa</span></th>
+            <th scope="col" class="n"><span>Variável</span></th>
+            <th scope="col" class="n col-cat"><span>Variável vs mês anterior</span></th>
+            <th scope="col" class="n col-cat"><span>Média de 3 meses</span></th>
+          </tr></thead>
+          <tbody>
+$com_html
+          </tbody>
+        </table>
+      </div>
+      <p class="dica-uso">Esta tabela mostra sempre o período inteiro, sem os filtros. Sai de <code>sql/07_comprometido_por_mes.sql</code>, que usa <code>LAG</code> e uma média móvel de 3 meses.</p>
+    </div>
   </section>
 
   <section class="achado" id="categorias" aria-labelledby="t-cat">
@@ -556,7 +602,7 @@ $sem_html
   <section class="achado" id="periodo" aria-labelledby="t-periodo">
     <div class="achado-cabeca">
       <p class="pergunta-num">Resumo</p>
-      <h2 id="t-periodo">O período inteiro em cinco frases</h2>
+      <h2 id="t-periodo">O período inteiro em $n_conclusoes frases</h2>
       <p class="resposta">$r_saldo</p>
     </div>
     <div>
@@ -575,14 +621,15 @@ $conclusoes_html
       <dl class="metodo">
         <div><dt>Dados</dt><dd>$fonte</dd></div>
         <div><dt>Categorias</dt><dd>Um <code>JOIN</code> com <code>LIKE</code> no SQLite liga cada lançamento às regras de <code>categorias.csv</code>. Descrição e palavra-chave passam para maiúsculas e sem acento antes, e se mais de uma regra servir fica a palavra-chave mais longa (<code>ROW_NUMBER()</code>).</dd></div>
-        <div><dt>Consultas</dt><dd>Seis consultas SQL comentadas respondem às perguntas. O <code>analise.py</code> roda tudo, salva os resultados em CSV, faz os gráficos e gera esta página com os dados embutidos.</dd></div>
+        <div><dt>Consultas</dt><dd>$n_consultas_extenso consultas SQL comentadas respondem às perguntas. O <code>analise.py</code> roda tudo, salva os resultados em CSV, faz os gráficos e gera esta página com os dados embutidos.</dd></div>
         <div><dt>Cuidados</dt><dd><ul>
           <li>Valor negativo é saída e positivo é entrada.</li>
           <li>A média de cada categoria divide pelos 12 meses, contando os meses em que ela não apareceu.</li>
           <li>Os maiores gastos deixam de fora o que se repete com o mesmo valor em 3 meses ou mais, senão o aluguel ocuparia a lista inteira.</li>
           <li>Os números que mudam com os filtros são somas dos mesmos dados, feitas no navegador.</li>
+          <li>O intervalo de 95% vem de um bootstrap com $est_repeticoes reamostragens dos meses, e a comparação entre as duas metades do extrato usa um teste de permutação. Cada mês é uma observação, então o intervalo é largo.</li>
         </ul></dd></div>
-        <div><dt>Privacidade</dt><dd>O extrato real fica na pasta <code>extratos/</code>, que o Git ignora. Nada é enviado para a internet: o painel é um arquivo só, aberto no navegador.</dd></div>
+        <div><dt>Privacidade</dt><dd>O extrato real fica na pasta <code>extratos/</code>, que o Git ignora. Nada é enviado para a internet: o painel é um arquivo só, aberto no navegador, e usa só as fontes do sistema.</dd></div>
       </dl>
       <div class="acoes">
         <a class="botao-link principal" href="https://github.com/CarvalhoO3/gastos-por-categoria">Ver o código no GitHub</a>

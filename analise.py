@@ -5,7 +5,10 @@ O que faz:
 1. Lê o extrato (data, descrição, valor), confere e carrega num banco SQLite em memória.
 2. Categoriza cada lançamento com as regras de categorias.csv (sql/00_categorizar.sql).
 3. Roda as consultas da pasta sql/ e salva cada resultado em CSV.
-4. Gera gráficos, numeros.json, conclusoes.md e um painel HTML com o resumo de cada mês.
+4. Mede quanto do gasto mensal já vem comprometido com cobranças fixas, com intervalo
+   de confiança por bootstrap, e testa se o gasto variável mudou entre as metades do
+   extrato (teste de permutação).
+5. Gera gráficos, numeros.json, conclusoes.md e um painel HTML com o resumo de cada mês.
 
 Como rodar:
     python -I analise.py                      (usa o extrato fictício de exemplo/)
@@ -29,6 +32,7 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+import numpy as np
 import pandas as pd
 from matplotlib.ticker import FuncFormatter
 
@@ -46,6 +50,10 @@ TINTA = "#191919"
 TINTA_2 = "#666666"
 GRADE = "#e7e7e7"
 MESES = "jan fev mar abr mai jun jul ago set out nov dez".split()
+
+# estatística: semente fixa para o bootstrap e a permutação darem o mesmo resultado sempre
+SEMENTE = 1412
+REPETICOES = 10_000
 
 # nomes de coluna aceitos (comparados em minúsculas e sem acento)
 COLUNAS = {
@@ -344,9 +352,90 @@ def grafico_recorrentes(df: pd.DataFrame, pasta: Path) -> None:
     salvar(fig, pasta, "recorrentes.png")
 
 
-# ---------- 4. números e conclusões ----------
+# ---------- 4. estatística ----------
 
-def calcular_numeros(r: dict[str, pd.DataFrame], parciais: list[str]) -> tuple[dict, list[str]]:
+def estatistica(com: pd.DataFrame) -> dict:
+    """Intervalo de 95% por bootstrap para a fatia fixa do gasto mensal e para o gasto
+    variável médio, e teste de permutação comparando o gasto variável da primeira metade
+    dos meses com o da segunda. Cada mês conta como uma observação."""
+    n = len(com)
+    pct = com["pct_fixo"].to_numpy(float)
+    var = com["variaveis"].to_numpy(float)
+    rng = np.random.default_rng(SEMENTE)
+    e = {"n_meses": n, "repeticoes": REPETICOES, "semente": SEMENTE,
+         "pct_fixo_medio": float(pct.mean()),
+         "pct_fixo_min": float(pct.min()), "pct_fixo_max": float(pct.max()),
+         "pct_fixo_mes_min": com["mes"].iloc[int(pct.argmin())],
+         "pct_fixo_mes_max": com["mes"].iloc[int(pct.argmax())],
+         "pct_fixo_ponderado": float(100 * com["fixos"].sum() / com["gastos"].sum()),
+         "variaveis_media": float(var.mean()),
+         "fixos_media": float(com["fixos"].mean()),
+         "fixos_min": float(com["fixos"].min()), "fixos_max": float(com["fixos"].max())}
+    if n < 3:
+        return e
+    amostras = rng.integers(0, n, size=(REPETICOES, n))
+    e["pct_fixo_ic"] = [float(v) for v in np.percentile(pct[amostras].mean(axis=1), [2.5, 97.5])]
+    e["variaveis_ic"] = [float(v) for v in np.percentile(var[amostras].mean(axis=1), [2.5, 97.5])]
+    if n < 6:
+        return e
+    meio = n // 2
+    a, b = var[:meio], var[meio:]
+    dif = float(b.mean() - a.mean())
+    difs_perm = np.empty(REPETICOES)
+    for i in range(REPETICOES):
+        p = rng.permutation(var)
+        difs_perm[i] = p[meio:].mean() - p[:meio].mean()
+    p_valor = (np.sum(np.abs(difs_perm) >= abs(dif)) + 1) / (REPETICOES + 1)
+    boot_a = a[rng.integers(0, len(a), size=(REPETICOES, len(a)))].mean(axis=1)
+    boot_b = b[rng.integers(0, len(b), size=(REPETICOES, len(b)))].mean(axis=1)
+    e.update({
+        "metade_1": [com["mes"].iloc[0], com["mes"].iloc[meio - 1]],
+        "metade_2": [com["mes"].iloc[meio], com["mes"].iloc[-1]],
+        "variaveis_media_1": float(a.mean()),
+        "variaveis_media_2": float(b.mean()),
+        "dif_metades": dif,
+        "dif_metades_ic": [float(v) for v in np.percentile(boot_b - boot_a, [2.5, 97.5])],
+        "p_valor": float(p_valor),
+    })
+    return e
+
+
+def texto_estatistica(e: dict) -> dict:
+    """Versão formatada (padrão brasileiro) dos números de estatistica()."""
+    t = {
+        "pct_fixo_medio": br(e["pct_fixo_medio"]),
+        "pct_fixo_min": br(e["pct_fixo_min"]),
+        "pct_fixo_max": br(e["pct_fixo_max"]),
+        "pct_fixo_mes_min": rotulo_mes(e["pct_fixo_mes_min"]),
+        "pct_fixo_mes_max": rotulo_mes(e["pct_fixo_mes_max"]),
+        "pct_fixo_ponderado": br(e["pct_fixo_ponderado"]),
+        "variaveis_media": reais(e["variaveis_media"]),
+        "fixos_media": reais(e["fixos_media"]),
+        "fixos_min": reais(e["fixos_min"]),
+        "fixos_max": reais(e["fixos_max"]),
+        "repeticoes": br(e["repeticoes"], 0),
+    }
+    if "pct_fixo_ic" in e:
+        t["pct_fixo_ic_min"], t["pct_fixo_ic_max"] = (br(v) for v in e["pct_fixo_ic"])
+        t["variaveis_ic_min"], t["variaveis_ic_max"] = (reais(v) for v in e["variaveis_ic"])
+    if "p_valor" in e:
+        t.update({
+            "metade_1": f"{rotulo_mes(e['metade_1'][0])} a {rotulo_mes(e['metade_1'][1])}",
+            "metade_2": f"{rotulo_mes(e['metade_2'][0])} a {rotulo_mes(e['metade_2'][1])}",
+            "variaveis_media_1": reais(e["variaveis_media_1"]),
+            "variaveis_media_2": reais(e["variaveis_media_2"]),
+            "dif_metades": reais(e["dif_metades"]),
+            "dif_metades_ic_min": reais(e["dif_metades_ic"][0]),
+            "dif_metades_ic_max": reais(e["dif_metades_ic"][1]),
+            "p_valor": br(e["p_valor"], 2) if e["p_valor"] >= 0.01 else "< 0,01",
+        })
+    return t
+
+
+# ---------- 5. números e conclusões ----------
+
+def calcular_numeros(r: dict[str, pd.DataFrame], parciais: list[str],
+                     te: dict) -> tuple[dict, list[str]]:
     cat = r["01_gasto_por_categoria"]
     res = r["03_resumo_mensal"]
     rec = r["04_recorrentes"]
@@ -403,6 +492,7 @@ def calcular_numeros(r: dict[str, pd.DataFrame], parciais: list[str]) -> tuple[d
         "sem_categoria_descricoes": len(sem),
         "meses_parciais": ", ".join(rotulo_mes(m) for m in parciais) or "nenhum",
     }
+    t.update({f"est_{k}": v for k, v in te.items()})
 
     if sobrou >= 0:
         saldo = f"Sobraram {t['sobrou']}, ou {t['pct_sobrou']}% do que entrou."
@@ -439,10 +529,24 @@ def calcular_numeros(r: dict[str, pd.DataFrame], parciais: list[str]) -> tuple[d
         "diferentes. O maior gasto pontual (fora os fixos) foi "
         f"{t['maior_gasto']} ({t['maior_gasto_valor']}, em {t['maior_gasto_data']}).",
     ]
+    if "pct_fixo_ic_min" in te:
+        conclusoes.insert(0,
+            f"Em média, {te['pct_fixo_medio']}% do gasto de cada mês foi para cobranças fixas "
+            f"(intervalo de 95%: {te['pct_fixo_ic_min']}% a {te['pct_fixo_ic_max']}%), "
+            f"de {te['pct_fixo_min']}% em {te['pct_fixo_mes_min']} a {te['pct_fixo_max']}% "
+            f"em {te['pct_fixo_mes_max']}. O gasto variável ficou em {te['variaveis_media']} "
+            f"por mês ({te['variaveis_ic_min']} a {te['variaveis_ic_max']}).")
+    if "p_valor" in te:
+        conclusoes.append(
+            f"O gasto variável médio foi de {te['variaveis_media_1']} ({te['metade_1']}) para "
+            f"{te['variaveis_media_2']} ({te['metade_2']}), diferença de {te['dif_metades']} "
+            f"(intervalo de 95%: {te['dif_metades_ic_min']} a {te['dif_metades_ic_max']}; "
+            f"p = {te['p_valor']} no teste de permutação). Com {t['meses']} meses, o teste "
+            "só pegaria uma mudança grande.")
     return t, conclusoes
 
 
-# ---------- 5. painel ----------
+# ---------- 6. painel ----------
 
 def dados_painel(r: dict[str, pd.DataFrame], t: dict, conclusoes: list[str],
                  parciais: list[str], exemplo: bool) -> dict:
@@ -514,7 +618,7 @@ def respostas_curtas(t: dict) -> dict[str, str]:
     }
 
 
-def gerar_painel(dados: dict, destino: Path) -> None:
+def gerar_painel(dados: dict, destino: Path, com: pd.DataFrame) -> None:
     """Preenche painel_modelo.html. Os números do período já vão escritos no HTML (a página
     funciona sem JavaScript); o JavaScript usa o JSON embutido para os filtros e gráficos."""
     modelo = Template((PASTA / "painel_modelo.html").read_text(encoding="utf-8"))
@@ -525,10 +629,52 @@ def gerar_painel(dados: dict, destino: Path) -> None:
     # o "word joiner" (U+2060) depois do sinal de menos impede quebrar a linha em "-|R$"
     campos.update({f"r_{k}": html.escape(v).replace("-R$", "-⁠R$")
                    for k, v in respostas_curtas(t).items()})
+    for chave in ("pct_fixo_ic_min", "pct_fixo_ic_max"):
+        campos.setdefault(f"est_{chave}", "n/d")
+    if "est_pct_fixo_ic_min" in t:
+        r_comp = (f"Em média, {t['est_pct_fixo_medio']}% do gasto de cada mês foi para cobranças "
+                  f"fixas, de {t['est_pct_fixo_min']}% em {t['est_pct_fixo_mes_min']} a "
+                  f"{t['est_pct_fixo_max']}% em {t['est_pct_fixo_mes_max']}. As fixas ficaram entre "
+                  f"{t['est_fixos_min']} e {t['est_fixos_max']} por mês, então a fatia sobe e "
+                  f"desce com o gasto variável, que teve média de {t['est_variaveis_media']}.")
+    else:
+        r_comp = "O extrato tem poucos meses para calcular um intervalo."
+    if "est_p_valor" in t:
+        r_teste = (f"O gasto variável médio foi de {t['est_variaveis_media_1']} "
+                   f"({t['est_metade_1']}) para {t['est_variaveis_media_2']} ({t['est_metade_2']}). "
+                   f"O intervalo de 95% da diferença vai de {t['est_dif_metades_ic_min']} a "
+                   f"{t['est_dif_metades_ic_max']} e o teste de permutação deu p = "
+                   f"{t['est_p_valor']}: com {t['meses']} meses, não dá para dizer que mudou.")
+    else:
+        r_teste = "Com menos de 6 meses, a comparação entre as metades do extrato não é feita."
+    com_linhas = []
+    for linha in com.itertuples(index=False):
+        dif = linha.variaveis_vs_mes_anterior
+        com_linhas.append(
+            f"<tr><td>{html.escape(rotulo_mes(linha.mes))}</td>"
+            f"<td class=\"n col-cat\">{reais(linha.gastos)}</td>"
+            f"<td class=\"n\">{reais(linha.fixos)}</td>"
+            f"<td class=\"n\"><span class=\"fatia\" style=\"--p:{linha.pct_fixo:.2f}\" "
+            f"aria-hidden=\"true\"></span>{br(linha.pct_fixo)}%</td>"
+            f"<td class=\"n\">{reais(linha.variaveis)}</td>"
+            f"<td class=\"n col-cat\">{'' if pd.isna(dif) else reais(dif).replace('-R$', '-⁠R$')}</td>"
+            f"<td class=\"n col-cat\">{reais(linha.variaveis_media_3m)}</td></tr>")
+    extenso = {6: "Seis", 7: "Sete", 8: "Oito"}
+    n_consultas = len([a for a in SQL.glob("*.sql") if not a.stem.startswith("00_")])
     campos.update(
+        abertura_resumo=html.escape(
+            f"Antes de qualquer compra do dia a dia, aluguel, condomínio, internet e assinaturas "
+            f"já levam uma parte do mês. Esta página separa o extrato "
+            f"({t['periodo']}, {t['lancamentos']} lançamentos) em categorias com SQL e mede "
+            f"essa parte. Escolha um mês ou uma categoria e os números de baixo mudam junto."),
+        r_comprometido=html.escape(r_comp).replace("R$ ", "R$\u00a0"),
+        r_teste=html.escape(r_teste).replace("R$ ", "R$\u00a0"),
+        com_html="\n".join(com_linhas),
+        n_conclusoes=len(dados["conclusoes"]),
+        n_consultas_extenso=extenso.get(n_consultas, str(n_consultas)),
         dados=json_seguro,
         titulo="Dados fictícios" if dados["exemplo"] else "Meu extrato",
-        n_consultas=len([a for a in SQL.glob("*.sql") if not a.stem.startswith("00_")]),
+        n_consultas=n_consultas,
         conclusoes_html="\n".join(f"<li>{html.escape(c)}</li>" for c in dados["conclusoes"]),
         sobrou_classe=" neg" if t["sobrou"].startswith("-") else "",
         sobrou_ctx=(f"<b>{campos['pct_sobrou']}%</b> do que entrou."
@@ -587,15 +733,18 @@ def main() -> None:
     grafico_sobrou(r["03_resumo_mensal"], graficos_dir)
     grafico_recorrentes(r["04_recorrentes"], graficos_dir)
 
-    t, conclusoes = calcular_numeros(r, parciais)
+    est = estatistica(r["07_comprometido_por_mes"])
+    t, conclusoes = calcular_numeros(r, parciais, texto_estatistica(est))
     (resultados_dir / "numeros.json").write_text(
-        json.dumps({"texto": t, "conclusoes": conclusoes}, ensure_ascii=False, indent=2),
+        json.dumps({"texto": t, "estatistica": est, "conclusoes": conclusoes},
+                   ensure_ascii=False, indent=2),
         encoding="utf-8")
     (resultados_dir / "conclusoes.md").write_text(
         "\n".join(f"{i}. {c}" for i, c in enumerate(conclusoes, start=1)) + "\n",
         encoding="utf-8")
     painel = saida / "painel.html"
-    gerar_painel(dados_painel(r, t, conclusoes, parciais, exemplo), painel)
+    gerar_painel(dados_painel(r, t, conclusoes, parciais, exemplo), painel,
+                 r["07_comprometido_por_mes"])
 
     print("\nConclusões")
     for i, c in enumerate(conclusoes, start=1):

@@ -32,13 +32,77 @@
     "pct_sem_categoria": "6,2",
     "sem_categoria_valor": "R$ 4.844,16",
     "sem_categoria_descricoes": 13,
-    "meses_parciais": "nenhum"
+    "meses_parciais": "nenhum",
+    "est_pct_fixo_medio": "32,3",
+    "est_pct_fixo_min": "25,6",
+    "est_pct_fixo_max": "40,0",
+    "est_pct_fixo_mes_min": "dez/25",
+    "est_pct_fixo_mes_max": "out/26",
+    "est_pct_fixo_ponderado": "31,6",
+    "est_variaveis_media": "R$ 4.440,80",
+    "est_fixos_media": "R$ 2.053,57",
+    "est_fixos_min": "R$ 2.019,49",
+    "est_fixos_max": "R$ 2.069,39",
+    "est_repeticoes": "10.000",
+    "est_pct_fixo_ic_min": "29,7",
+    "est_pct_fixo_ic_max": "34,8",
+    "est_variaveis_ic_min": "R$ 3.918,53",
+    "est_variaveis_ic_max": "R$ 5.006,43",
+    "est_metade_1": "dez/25 a mai/26",
+    "est_metade_2": "jun/26 a nov/26",
+    "est_variaveis_media_1": "R$ 4.396,06",
+    "est_variaveis_media_2": "R$ 4.485,54",
+    "est_dif_metades": "R$ 89,49",
+    "est_dif_metades_ic_min": "-R$ 994,63",
+    "est_dif_metades_ic_max": "R$ 1.167,74",
+    "est_p_valor": "0,88"
+  },
+  "estatistica": {
+    "n_meses": 12,
+    "repeticoes": 10000,
+    "semente": 1412,
+    "pct_fixo_medio": 32.290000000000006,
+    "pct_fixo_min": 25.58,
+    "pct_fixo_max": 40.05,
+    "pct_fixo_mes_min": "2025-12",
+    "pct_fixo_mes_max": "2026-10",
+    "pct_fixo_ponderado": 31.620724482009205,
+    "variaveis_media": 4440.799166666667,
+    "fixos_media": 2053.565,
+    "fixos_min": 2019.49,
+    "fixos_max": 2069.39,
+    "pct_fixo_ic": [
+      29.6924375,
+      34.79418749999999
+    ],
+    "variaveis_ic": [
+      3918.5285208333335,
+      5006.427958333333
+    ],
+    "metade_1": [
+      "2025-12",
+      "2026-05"
+    ],
+    "metade_2": [
+      "2026-06",
+      "2026-11"
+    ],
+    "variaveis_media_1": 4396.056666666666,
+    "variaveis_media_2": 4485.541666666667,
+    "dif_metades": 89.48500000000058,
+    "dif_metades_ic": [
+      -994.6327500000002,
+      1167.7409999999998
+    ],
+    "p_valor": 0.877012298770123
   },
   "conclusoes": [
+    "Em média, 32,3% do gasto de cada mês foi para cobranças fixas (intervalo de 95%: 29,7% a 34,8%), de 25,6% em dez/25 a 40,0% em out/26. O gasto variável ficou em R$ 4.440,80 por mês (R$ 3.918,53 a R$ 5.006,43).",
     "Em 12 meses entraram R$ 85.589,14 e foram gastos R$ 77.932,37. Sobraram R$ 7.656,77, ou 8,9% do que entrou. Desse valor, R$ 3.600,00 saíram da conta para o que está marcado como Ignorar (aplicação, por exemplo).",
     "Moradia é a maior categoria, com 25,7% dos gastos (R$ 1.670,00 por mês). Moradia, Mercado, Transporte somam 57,0%.",
     "Nov/26 teve o maior gasto (R$ 8.065,21). O pior saldo foi em jul/26 (-R$ 1.485,67) e o melhor em nov/26 (R$ 1.835,70). Meses em que saiu mais do que entrou: 2 (jan/26, jul/26).",
     "9 cobranças se repetem todo mês com o mesmo valor e continuam ativas, somando R$ 2.069,39 por mês (R$ 24.832,68 em 12 meses). Uma outra parou de aparecer antes do último mês.",
-    "Ficaram sem categoria 6,2% dos gastos (R$ 4.844,16), que não bateram com nenhuma regra, em 13 descrições diferentes. O maior gasto pontual (fora os fixos) foi POUSADA MAR AZUL (R$ 1.240,00, em 14/07/2026)."
+    "Ficaram sem categoria 6,2% dos gastos (R$ 4.844,16), que não bateram com nenhuma regra, em 13 descrições diferentes. O maior gasto pontual (fora os fixos) foi POUSADA MAR AZUL (R$ 1.240,00, em 14/07/2026).",
+    "O gasto variável médio foi de R$ 4.396,06 (dez/25 a mai/26) para R$ 4.485,54 (jun/26 a nov/26), diferença de R$ 89,49 (intervalo de 95%: -R$ 994,63 a R$ 1.167,74; p = 0,88 no teste de permutação). Com 12 meses, o teste só pegaria uma mudança grande."
   ]
 }
