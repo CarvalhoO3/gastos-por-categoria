@@ -463,8 +463,8 @@
 
   <section class="achado" id="categorias" aria-labelledby="t-cat">
     <div class="achado-cabeca">
-      <p class="pergunta-num">Pergunta 1</p>
-      <h2 id="t-cat">Para onde vai o dinheiro?</h2>
+      <p class="pergunta-num">Por categoria</p>
+      <h2 id="t-cat">Quanto vai para cada categoria</h2>
       <p class="resposta">Moradia fica com 25,7% dos gastos, e as três maiores categorias (Moradia, Mercado, Transporte) somam 57,0%.</p>
       <p class="resposta-recorte so-js" id="r-cat-recorte"></p>
     </div>
@@ -484,8 +484,8 @@
 
   <section class="achado" id="meses" aria-labelledby="t-meses">
     <div class="achado-cabeca">
-      <p class="pergunta-num">Pergunta 2</p>
-      <h2 id="t-meses">Em que meses saiu mais do que entrou?</h2>
+      <p class="pergunta-num">Saldo do mês</p>
+      <h2 id="t-meses">Entrou, gastou e sobrou em cada mês</h2>
       <p class="resposta">Em 2 dos 12 meses (jan/26, jul/26) saiu mais do que entrou; o pior foi jul/26, com -⁠R$ 1.485,67.</p>
       <p class="resposta-recorte so-js" id="r-meses-recorte"></p>
     </div>
@@ -520,8 +520,8 @@
 
   <section class="achado" id="lancamentos" aria-labelledby="t-lanc">
     <div class="achado-cabeca">
-      <p class="pergunta-num">Pergunta 3</p>
-      <h2 id="t-lanc">Quais foram os maiores gastos?</h2>
+      <p class="pergunta-num">Lançamentos</p>
+      <h2 id="t-lanc">Os gastos do recorte, um a um</h2>
       <p class="resposta">Fora as contas fixas, o maior gasto foi POUSADA MAR AZUL: R$ 1.240,00 em 14/07/2026.</p>
       <p class="resposta-recorte">A lista segue o mês e a categoria escolhidos lá em cima. Dá para buscar pelo nome e ordenar clicando no título da coluna.</p>
     </div>
@@ -551,8 +551,8 @@
 
   <section class="achado" id="fixos" aria-labelledby="t-fixos">
     <div class="achado-cabeca">
-      <p class="pergunta-num">Pergunta 4</p>
-      <h2 id="t-fixos">Quanto custam as cobranças fixas?</h2>
+      <p class="pergunta-num">Cobranças fixas</p>
+      <h2 id="t-fixos">O que é cobrado todo mês com o mesmo valor</h2>
       <p class="resposta">9 cobranças fixas ativas somam R$ 2.069,39 por mês, ou R$ 24.832,68 em 12 meses.</p>
       <p class="resposta-recorte">Fixo aqui é a mesma descrição com o mesmo valor, uma vez por mês, por 3 meses seguidos ou mais. Luz e água, que mudam um pouco todo mês, não entram.</p>
     </div>
@@ -586,8 +586,8 @@
 
   <section class="achado" id="sem-categoria" aria-labelledby="t-sem">
     <div class="achado-cabeca">
-      <p class="pergunta-num">Pergunta 5</p>
-      <h2 id="t-sem">O que ficou sem categoria?</h2>
+      <p class="pergunta-num">Para revisar</p>
+      <h2 id="t-sem">O que a ferramenta não soube classificar</h2>
       <p class="resposta">6,2% dos gastos (R$ 4.844,16) não bateram com nenhuma regra, em 13 descrições diferentes.</p>
       <p class="resposta-recorte">Essa é a lista para revisar. Para classificar, crie uma regra em <code>categorias.csv</code> (palavra-chave e categoria) e rode o <code>analise.py</code> de novo.</p>
     </div>
@@ -618,7 +618,7 @@
           </tbody>
         </table>
       </div>
-      <p class="dica-uso so-js">"Ver" abre esses lançamentos na lista da pergunta 3.</p>
+      <p class="dica-uso so-js">"Ver" abre esses lançamentos na lista de gastos, mais acima.</p>
     </div>
   </section>
 
@@ -643,20 +643,27 @@
 
   <section class="achado" id="como" aria-labelledby="t-como">
     <div class="achado-cabeca">
-      <p class="pergunta-num">Método</p>
-      <h2 id="t-como">Como foi feito</h2>
+      <p class="pergunta-num">Por dentro</p>
+      <h2 id="t-como">Como a ferramenta lê o seu extrato</h2>
     </div>
     <div>
       <dl class="metodo">
-        <div><dt>Dados</dt><dd>Extrato fictício <code>exemplo/extrato_exemplo.csv</code>, criado pelo <code>gerar_exemplo.py</code> com semente fixa: 687 lançamentos de dez/25 a nov/26. Como os dados são gerados pelo próprio projeto, não há licença de terceiros envolvida.</dd></div>
+        <div><dt>O extrato</dt><dd>Extrato fictício <code>exemplo/extrato_exemplo.csv</code>, criado pelo <code>gerar_exemplo.py</code> com semente fixa: 687 lançamentos de dez/25 a nov/26. Como os dados são gerados pelo próprio projeto, não há licença de terceiros envolvida.</dd></div>
         <div><dt>Categorias</dt><dd>Um <code>JOIN</code> com <code>LIKE</code> no SQLite liga cada lançamento às regras de <code>categorias.csv</code>. Descrição e palavra-chave passam para maiúsculas e sem acento antes, e se mais de uma regra servir fica a palavra-chave mais longa (<code>ROW_NUMBER()</code>).</dd></div>
-        <div><dt>Consultas</dt><dd>Sete consultas SQL comentadas respondem às perguntas. O <code>analise.py</code> roda tudo, salva os resultados em CSV, faz os gráficos e gera esta página com os dados embutidos.</dd></div>
-        <div><dt>Cuidados</dt><dd><ul>
+        <div><dt>Consultas</dt><dd>Sete consultas SQL comentadas montam cada parte desta página. O <code>analise.py</code> roda tudo, salva os resultados em CSV, faz os gráficos e gera esta página com os dados embutidos.</dd></div>
+        <div><dt>Convenções das contas</dt><dd><ul>
           <li>Valor negativo é saída e positivo é entrada.</li>
           <li>A média de cada categoria divide pelos 12 meses, contando os meses em que ela não apareceu.</li>
           <li>Os maiores gastos deixam de fora o que se repete com o mesmo valor em 3 meses ou mais, senão o aluguel ocuparia a lista inteira.</li>
           <li>Os números que mudam com os filtros são somas dos mesmos dados, feitas no navegador.</li>
           <li>O intervalo de 95% vem de um bootstrap com 10.000 reamostragens dos meses, e a comparação entre as duas metades do extrato usa um teste de permutação. Cada mês é uma observação, então o intervalo é largo.</li>
+        </ul></dd></div>
+        <div><dt>Onde ela pode errar</dt><dd><ul>
+          <li>Banco que exporta tudo positivo, com uma coluna separada de débito e crédito, precisa ter as saídas deixadas negativas no arquivo antes de rodar.</li>
+          <li>Assinatura com reajuste vira duas séries, uma antes e outra depois do preço novo, e uma série com menos de 3 meses não conta como fixa.</li>
+          <li>Conta que varia um pouco todo mês, como luz e água, fica no variável. A parte fixa medida aqui é um piso.</li>
+          <li>Uma regra vale quando a palavra-chave aparece em qualquer parte da descrição. Palavra curta demais pode pegar lançamento de outra categoria.</li>
+          <li>Pix enviado para pessoa física fica sem categoria, porque a descrição do banco não diz para que foi.</li>
         </ul></dd></div>
         <div><dt>Privacidade</dt><dd>O extrato real fica na pasta <code>extratos/</code>, que o Git ignora. Nada é enviado para a internet: o painel é um arquivo só, aberto no navegador, e usa só as fontes do sistema.</dd></div>
       </dl>

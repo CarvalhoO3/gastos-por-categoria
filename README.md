@@ -2,7 +2,7 @@
 
 [English version](README.en.md)
 
-Quanto do mês já começa gasto antes da primeira compra do dia a dia? Esta ferramenta lê o extrato do banco em CSV, separa os gastos por categoria com SQL e responde isso. No extrato de exemplo, de 12 meses, **32,3% do gasto de cada mês foi para cobranças fixas** (intervalo de 95%: 29,7% a 34,8%). São 9 cobranças ainda ativas, que somam R$ 2.069,39 por mês.
+Quanto do mês já começa gasto antes da primeira compra do dia a dia? Esta ferramenta lê o extrato do banco em CSV, separa os gastos por categoria com SQL e responde isso. No extrato de exemplo, de 12 meses, **em média, 32,3% do gasto do mês foi para cobranças fixas** (intervalo de 95% da média: 29,7% a 34,8%; de 25,6% a 40,0% conforme o mês). São 9 cobranças ainda ativas, que somam R$ 2.069,39 por mês.
 
 O extrato de exemplo é fictício, gerado pelo próprio projeto (detalhes em [O extrato de exemplo](#o-extrato-de-exemplo)). Painel feito com ele: [carvalhoo3.github.io/gastos-por-categoria/painel.html](https://carvalhoo3.github.io/gastos-por-categoria/painel.html).
 
