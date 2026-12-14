@@ -422,20 +422,20 @@ def calcular_numeros(r: dict[str, pd.DataFrame], parciais: list[str]) -> tuple[d
                     if t["meses_no_vermelho"] else "nenhum")
 
     conclusoes = [
-        f"Saldo do período: em {n_meses} meses entraram {t['entradas']} e foram gastos "
+        f"Em {n_meses} meses entraram {t['entradas']} e foram gastos "
         f"{t['gastos']}. {saldo}",
-        f"Para onde vai o dinheiro: {t['cat_lider']} é a maior categoria, com "
+        f"{t['cat_lider']} é a maior categoria, com "
         f"{t['cat_lider_pct']}% dos gastos ({t['cat_lider_media']} por mês). "
         f"{t['top3_cat']} somam {t['top3_cat_pct']}%.",
-        f"Meses: {t['mes_mais_gasto']} teve o maior gasto ({t['mes_mais_gasto_valor']}). "
+        f"{t['mes_mais_gasto'].capitalize()} teve o maior gasto ({t['mes_mais_gasto_valor']}). "
         f"O pior saldo foi em {t['pior_mes']} ({t['pior_mes_sobrou']}) e o melhor em "
         f"{t['melhor_mes']} ({t['melhor_mes_sobrou']}). Meses em que saiu mais do que "
         f"entrou: {vermelho_txt}.",
-        f"Gastos fixos: {t['recorrentes_ativas']} cobranças se repetem todo mês com o mesmo "
+        f"{t['recorrentes_ativas']} cobranças se repetem todo mês com o mesmo "
         f"valor e continuam ativas, somando {t['recorrentes_mes']} por mês "
         f"({t['recorrentes_12m']} em 12 meses). {texto_canceladas}",
-        f"Sem categoria: {t['pct_sem_categoria']}% dos gastos ({t['sem_categoria_valor']}) "
-        f"não bateram com nenhuma regra, em {t['sem_categoria_descricoes']} descrições "
+        f"Ficaram sem categoria {t['pct_sem_categoria']}% dos gastos ({t['sem_categoria_valor']})"
+        f", que não bateram com nenhuma regra, em {t['sem_categoria_descricoes']} descrições "
         "diferentes. O maior gasto pontual (fora os fixos) foi "
         f"{t['maior_gasto']} ({t['maior_gasto_valor']}, em {t['maior_gasto_data']}).",
     ]
